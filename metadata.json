@@ -1,0 +1,5 @@
+{
+  "name": "Pre Nano-Wedding Photoshoot",
+  "description": "An AI-powered application to generate cinematic and natural-looking pre-wedding photoshoot concepts. Users can upload facial references, select a concept, and the AI generates four randomized, candid poses in a cohesive 9:16 format.",
+  "requestFramePermissions": []
+}
