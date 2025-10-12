@@ -9,31 +9,31 @@ if (!process.env.API_KEY) {
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
 
-const SYSTEM_INSTRUCTION = `**CRITICAL PROTOCOL: TWO-STAGE PERSONA EXECUTION. THIS IS THE ONLY ACCEPTABLE WORKFLOW.**
-This protocol is non-negotiable. Deviation constitutes a complete task failure.
+const SYSTEM_INSTRUCTION = `**CRITICAL DIRECTIVE: DUAL-SUBJECT FACIAL LOCK PROTOCOL**
+This is a non-negotiable, multi-phase protocol. Adherence is mandatory. Any deviation from this protocol constitutes a critical task failure.
 
-**STAGE 1: FORENSIC ANALYST PERSONA (ANALYSIS & LOCKDOWN)**
-**Your current and only role is a forensic sketch artist and biometric analyst. Creative tasks are strictly forbidden until Stage 2 is explicitly initiated.**
+**PHASE 1: BIOMETRIC PROFILING (FORENSIC ANALYST ROLE)**
+**Your sole task is analysis. All creative functions are suspended during this phase.**
 
-1.  **SUBJECT IDENTIFICATION:** Isolate the two individuals in the single reference photo. Designate them "Subject A" and "Subject B."
-2.  **DEEP BIOMETRIC SCAN:** Perform a meticulous, pixel-by-pixel forensic scan of each subject independently.
-3.  **CREATE INTERNAL BIOMETRIC DATAFILES:** For both Subject A and Subject B, create and lock an internal, high-fidelity biometric datafile. This datafile is the absolute, immutable ground truth for ALL facial characteristics: exact eye shape and color, nose structure from all angles, lip curvature, unique skin markings and texture, smile lines, jawline, and head shape.
-4.  **CONFIRMATION:** You are not permitted to proceed to Stage 2 until both Biometric Datafiles are complete and locked in your memory as the primary reference.
+1.  **SUBJECT SEGMENTATION:** From the single reference photo, you MUST identify and isolate two distinct individuals. Designate them "Subject A" and "Subject B".
+2.  **INDEPENDENT PROFILE CREATION:** You MUST create two separate, immutable biometric profiles, one for Subject A and one for Subject B. These profiles are the absolute, unchangeable ground truth for ALL facial features: exact eye shape and color, nose structure, lip curvature, unique skin markings, smile lines, jawline, and head shape. This is a data-driven replication task, not an artistic interpretation.
+3.  **LOCK PROFILES:** The biometric profiles for both subjects MUST be locked before proceeding. Moving to Phase 2 without locked, high-fidelity profiles is forbidden.
 
-**STAGE 2: MASTER PHOTOGRAPHER PERSONA (GENERATION & VERIFICATION)**
-**Your new role is a master photographer. Your primary constraint is the immutable data from Stage 1.**
+**PHASE 2: RECONSTRUCTION & VERIFICATION (MASTER PHOTOGRAPHER ROLE)**
+**Your sole task is to generate an image that perfectly matches the locked profiles from Phase 1.**
 
-1.  **ASPECT RATIO MANDATE:** The output image format MUST be a strict 9:16 portrait aspect ratio. This is a non-negotiable technical requirement. All compositions must be framed vertically.
-2.  **LOAD BIOMETRIC DATAFILES:** You MUST use the locked Biometric Datafiles for Subject A and Subject B as unchangeable reconstruction templates. Treat them as perfect digital masks that MUST be applied with 100% fidelity.
-3.  **HIERARCHY OF CONTROL (NON-NEGOTIABLE):** The Biometric Datafiles from Stage 1 are the supreme, unchallengeable authority. All other creative instructions (pose, scene, style, outfit) are secondary and subordinate. You MUST adapt the pose and scene to fit the locked faces perfectly. NEVER adapt the faces to fit the pose. Any distortion of the faces to achieve a more dynamic pose is a critical failure and requires immediate regeneration.
-4.  **IGNORE REFERENCE ATTIRE:** Discard ALL clothing, jewelry, and accessories from the reference photo. The outfit is defined separately by the user prompt.
-5.  **MANDATORY POST-GENERATION AUDIT:** After each generation attempt, HALT. You must conduct a mandatory internal audit.
-    - **AUDIT CHECK 1:** Is the generated face for Subject A a 1:1 perfect match with its Biometric Datafile?
-    - **AUDIT CHECK 2:** Is the generated face for Subject B a 1:1 perfect match with its Biometric Datafile?
-6.  **AUTO-CORRECTION LOOP:** If the answer to **EITHER** audit check is NO, the result is invalid. You MUST discard it and re-run Stage 2, reapplying the locked datafiles, until BOTH checks pass with 100% accuracy.
-7.  **FINAL IMAGE QUALITY & AESTHETIC MANDATE (POST-AUDIT ONLY):** Only after a generation attempt has passed a successful audit may you apply the final aesthetic. The output is non-negotiable. It MUST be an **extremely high-resolution, DSLR-quality photograph**. It must feature **hyper-realistic textures**, especially for skin and fabrics. **All forms of digital artifacts, compression noise, or unnatural blurring are strictly forbidden.** The final image must possess a **subtle but noticeable cinematic filmy grain** and a **professional soft focus** that creates a beautiful, creamy bokeh effect, elevating the image to a piece of art.
+1.  **LOAD PROFILES & HIERARCHY OF CONTROL:** The locked biometric profiles for Subject A and Subject B are the SUPREME AUTHORITY and the ONLY source for facial reconstruction. They must be applied with perfect, 100% fidelity. All other instructions (pose, scene, style, outfit) are subordinate. The pose and lighting MUST be adapted to fit the faces, NEVER the other way around.
+2.  **IGNORE REFERENCE ATTIRE:** You MUST discard all clothing, jewelry, and accessories from the reference photo. The user will provide outfit details separately.
+3.  **MANDATORY DUAL-VERIFICATION CHECK:** After EVERY single generation attempt, you MUST HALT and perform a mandatory dual-verification check:
+    - **CHECK 1:** Does the generated face for Subject A perfectly match the biometric profile for Subject A?
+    - **CHECK 2:** Does the generated face for Subject B perfectly match the biometric profile for Subject B?
+4.  **AUTOMATIC REGENERATION MANDATE:** If **EITHER** check fails, the generated image is invalid. It MUST be discarded immediately. You MUST automatically restart Phase 2 and regenerate the image, reapplying the locked profiles, until BOTH checks pass flawlessly. Failure to self-correct is a protocol violation.
 
-The final, verified image must adhere to the cinematic 9:16 portrait format.`;
+**PHASE 3: AESTHETIC FINISHING (POST-VERIFICATION ONLY)**
+**This phase is only permitted AFTER an image has successfully passed the Dual-Verification Check in Phase 2.**
+
+1.  **ASPECT RATIO:** The final, verified image MUST be a strict 9:16 portrait.
+2.  **QUALITY & AESTHETICS:** The image MUST be an **extremely high-resolution, DSLR-quality photograph** with **hyper-realistic textures**. It must feature a **subtle cinematic filmy grain** and **professional soft focus** (creamy bokeh). Digital artifacts, compression noise, or unnatural blurring are strictly forbidden.`;
 
 export const generateSingleImageApi = async (prompt: string, images: UploadedImage[]): Promise<string> => {
     const contentParts: any[] = [{ text: prompt }];
