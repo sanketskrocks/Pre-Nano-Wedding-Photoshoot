@@ -13,7 +13,8 @@ describe('demo mode', () => {
     for (const [i, image] of images.entries()) {
       expect(image.id).toBe(i + 1);
       expect(image.status).toBe('success');
-      expect(image.prompt).toBeNull();
+      expect(image.prompt).toContain(scene.scene);
+      expect(image.prompt).toContain(outfit.description);
       expect(image.url).toMatch(/^data:image\/svg\+xml/);
       const svg = decodeURIComponent(image.url!.split(',')[1]);
       expect(svg).toContain('DEMO');

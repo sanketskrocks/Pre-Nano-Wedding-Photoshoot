@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/sanketskrocks/Pre-Nano-Wedding-Photoshoot/actions/workflows/ci.yml/badge.svg)](https://github.com/sanketskrocks/Pre-Nano-Wedding-Photoshoot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.8-blue.svg)](https://www.typescriptlang.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-blue.svg)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-6-646cff.svg)](https://vite.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646cff.svg)](https://vite.dev/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
 An open-source AI concept tool for couples and wedding photographers: upload
@@ -14,6 +14,11 @@ generate four cohesive, cinematic 9:16 pre-wedding photoshoot concepts.
 Built for fast visual exploration before a real shoot — mood, location,
 outfit and pose direction in minutes, instead of expensive trial shoots or
 generic stock references.
+
+**▶ Live demo: https://sanketskrocks.github.io/Pre-Nano-Wedding-Photoshoot/**
+— opens in Demo mode (placeholder concept cards, no API key, nothing leaves
+your browser). Real generation is bring-your-own-key and best run locally:
+a key used in a public page can be seen by anyone who loads it.
 
 ![Demo-mode contact sheet: four clearly labelled DEMO placeholder concept cards for a cinematic twilight sparkler scene](docs/demo-contact-sheet.svg)
 
@@ -36,11 +41,17 @@ look before booking locations, outfits and crew.
   concept cards. No API key, no photo upload. Deep-link: `?demo=1`.
   Without a configured key the app starts here instead of failing.
 - Upload one couple reference photo; identity is locked across the set
-- 19 curated scenes and 18 outfit directions, kept consistent across frames
+- 24 curated scenes (including an Indian regional pack: Haldi, Mehndi,
+  Sangeet, temple and palace editorial) and 21 outfit directions, kept
+  consistent across frames
 - Four generated variations per run, 9:16 portrait, randomised candid poses
 - Locked colour, mood and cinematic lighting direction across variations
 - Regenerate a single frame without redoing the whole set
 - **Contact-sheet download** — all frames composed into one labelled PNG
+- **Prompt transparency** — view and copy the exact prompt behind each frame
+- **Concept brief export** — a Markdown brief (scene, outfit, shot list,
+  prompts) a photographer can shoot from; labelled DEMO for demo sets
+- **Favourites** — save scene+outfit combinations locally, re-apply in one tap
 - Full-screen preview, keyboard accessible (Escape to close)
 - Friendly setup guidance when no API key is configured
 - Unit-tested prompt construction, layout maths and demo generation
@@ -48,6 +59,9 @@ look before booking locations, outfits and crew.
 ## Quick start
 
 ### Just look around (no key needed)
+
+Open the [live demo](https://sanketskrocks.github.io/Pre-Nano-Wedding-Photoshoot/)
+— it starts in Demo mode. Or run it locally:
 
 ```bash
 npm install
@@ -109,6 +123,8 @@ lib/prompt.ts            prompt construction + pose picking (pure, tested)
 lib/demo.ts              DEMO placeholder cards (pure, tested)
 lib/contactSheet.ts      contact-sheet layout maths + canvas composition
 lib/filenames.ts         download filename sanitisation (pure, tested)
+lib/favourites.ts        favourite combos + storage parsing (pure, tested)
+lib/brief.ts             concept-brief Markdown builder (pure, tested)
 services/geminiService.ts  Gemini API client, lazy init, friendly key errors
 tests/                   Vitest unit tests for everything in lib/
 ```
@@ -131,8 +147,9 @@ where possible. See `AGENTS.md` for maintainer/agent workflow notes.
 
 ## Project status
 
-Early-stage and actively maintained by its primary maintainer. v0.2.0 adds
-Demo mode, contact-sheet download, tests and an accessibility pass. See
+Early-stage and actively maintained by its primary maintainer. v0.3.0 adds
+the live GitHub Pages demo, the Indian regional scene pack, prompt
+transparency, concept-brief export and favourites. See
 `CHANGELOG.md` for releases and [`docs/ROADMAP.md`](docs/ROADMAP.md) for
 what is next.
 
@@ -141,9 +158,9 @@ what is next.
 Highlights — full list in [`docs/ROADMAP.md`](docs/ROADMAP.md):
 
 - Backend proxy example so public demos never expose API keys
-- Prompt transparency: view/edit the generated prompt before running
-- Indian regional scene pack (Haldi, Mehndi, Sangeet, palace editorial)
-- Shareable concept brief for photographers
+- Prompt editing before running (view/copy shipped in v0.3.0)
+- Destination scene packs with local photographers
+- Hindi-first localisation
 
 ## Contributing
 

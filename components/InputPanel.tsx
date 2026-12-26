@@ -3,6 +3,8 @@ import { ImageUploader } from './ImageUploader';
 import { SceneSelector } from './ConceptSelector';
 import { OutfitSelector } from './OutfitSelector';
 import { Spinner } from './Spinner';
+import { FavouritesPanel } from './FavouritesPanel';
+import { FavouriteCombo } from '../lib/favourites';
 import { UploadedImage, SceneKey, OutfitKey, Message } from '../types';
 
 interface InputPanelProps {
@@ -18,6 +20,11 @@ interface InputPanelProps {
   demoMode: boolean;
   onDemoModeChange: (enabled: boolean) => void;
   hasApiKey: boolean;
+  favourites: FavouriteCombo[];
+  currentIsFavourite: boolean;
+  onSaveFavourite: () => void;
+  onApplyFavourite: (combo: FavouriteCombo) => void;
+  onRemoveFavourite: (combo: FavouriteCombo) => void;
 }
 
 export const InputPanel: React.FC<InputPanelProps> = ({
@@ -33,6 +40,11 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   demoMode,
   onDemoModeChange,
   hasApiKey,
+  favourites,
+  currentIsFavourite,
+  onSaveFavourite,
+  onApplyFavourite,
+  onRemoveFavourite,
 }) => {
   // Demo mode needs no photo and no API key — just a scene and an outfit.
   const isReady = demoMode
@@ -75,6 +87,14 @@ export const InputPanel: React.FC<InputPanelProps> = ({
       <ImageUploader onImageUpload={onImageUpload} showMessage={showMessage} />
       <SceneSelector selectedScene={selectedScene} onSceneChange={onSceneChange} />
       <OutfitSelector selectedOutfit={selectedOutfit} onOutfitChange={onOutfitChange} />
+      <FavouritesPanel
+        favourites={favourites}
+        canSave={selectedScene !== '' && selectedOutfit !== ''}
+        alreadySaved={currentIsFavourite}
+        onSave={onSaveFavourite}
+        onApply={onApplyFavourite}
+        onRemove={onRemoveFavourite}
+      />
       <button
         type="button"
         onClick={onGenerate}

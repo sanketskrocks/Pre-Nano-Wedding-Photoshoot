@@ -3,7 +3,23 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-26
+
+### Added
+
+- Live demo on GitHub Pages (Demo mode, bring-your-own-key warning):
+  https://sanketskrocks.github.io/Pre-Nano-Wedding-Photoshoot/
+- Indian regional scene pack: Haldi Morning, Mehndi Garden, Sangeet Night,
+  Temple Editorial and Palace Editorial scenes (24 scenes total), plus
+  Haldi Yellow, Mehndi Green & Pink and Sangeet Sequin Glam outfits
+  (21 outfit directions total).
+- Prompt transparency: view and copy the exact prompt behind each frame
+  (works in Demo mode too — demo frames carry the real prompt).
+- Concept brief export: download a Markdown brief with scene, outfit,
+  style lock, shot list and full prompts for the photographer; demo
+  briefs are labelled DEMO.
+- Favourites: save scene+outfit combinations in localStorage and
+  re-apply them in one tap.
 
 ### Changed
 

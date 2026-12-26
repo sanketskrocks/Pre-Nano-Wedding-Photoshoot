@@ -113,6 +113,36 @@ export const sceneOptions = {
         description: 'Vintage Film Noir Elegance at Art Deco Bar',
         poseFocus: ['sitting at the bar sharing a drink, looking at the camera', 'slow dancing/embracing by the window light, faces visible', 'a candid laugh/whisper, faces close and well-lit', 'a posed, confident look at the camera'],
     },
+    'haldiMorning': {
+        scene: 'A joyful Haldi morning in a sunlit courtyard: brass bowls of turmeric paste, marigold garlands overhead, yellow drapes and soft morning light, gentle colour and laughter in the air.',
+        styleLock: 'Bright Haldi Morning, warm turmeric yellow and marigold orange palette, soft diffused daylight, candid documentary energy, **added cinematic filmy grain, glowing skin tones, shallow depth of field, faces sharp and joyful**.',
+        description: 'Haldi Morning: Turmeric, Marigolds & Laughter',
+        poseFocus: ['playfully dabbing turmeric paste on each other\'s cheeks, laughing toward the camera, faces clear', 'sitting side by side on a low decorated seat, holding hands, marigold garlands framing them, smiling at the camera', 'a candid moment showering each other with marigold petals, joyful expressions toward the lens', 'close-up portrait with turmeric-kissed cheeks, foreheads gently touching, eyes open and smiling'],
+    },
+    'mehndiGarden': {
+        scene: 'A Mehndi afternoon in a garden courtyard: colourful drapes and cushions, henna cones and small brass bowls on a low table, dappled shade and festive green-and-pink decor.',
+        styleLock: 'Festive Mehndi Afternoon, rich green and rani-pink palette, soft dappled daylight, editorial colour, **added cinematic filmy grain, intricate henna detail in focus, faces bright and expressive**.',
+        description: 'Mehndi Garden: Henna, Colour & Dappled Light',
+        poseFocus: ['showing freshly applied henna palms toward the camera, both smiling over their hands, faces visible', 'sitting among colourful cushions, one applying a small henna motif on the other\'s hand, looking up laughing', 'walking hand in hand under hanging drapes, hennaed hands joined, glancing back at the camera', 'close-up of joined hennaed hands in the foreground with both faces soft and smiling behind'],
+    },
+    'sangeetNight': {
+        scene: 'A Sangeet night celebration: warm string lights and stage glow, a dance floor with soft haze, festive backdrop of drapes and fairy lights, music-and-dance energy.',
+        styleLock: 'Sangeet Night Glow, warm amber stage light with deep teal shadows, sparkling bokeh, dynamic candid motion, **added cinematic filmy grain, faces lit warmly and sharp amid the celebration**.',
+        description: 'Sangeet Night: String Lights & Dance Floor',
+        poseFocus: ['mid-dance twirl under string lights, laughing toward the camera, faces clear', 'dancing hand in hand, caught in a joyful candid step, eyes on each other then the lens', 'a playful dip on the dance floor with fairy-light bokeh behind, both grinning at the camera', 'close portrait in warm stage glow, foreheads close, celebration blurred behind them'],
+    },
+    'templeEditorial': {
+        scene: 'A serene temple editorial at soft morning light: carved stone pillars and steps, marigold offerings, gentle incense haze, respectful quiet grandeur. No deity imagery, architecture and light only.',
+        styleLock: 'Temple Editorial Calm, warm stone and marigold tones, soft directional morning light, dignified editorial composition, **added cinematic filmy grain, serene expressions, faces clearly lit**.',
+        description: 'Temple Editorial: Carved Stone & Morning Light',
+        poseFocus: ['walking together down wide temple steps holding hands, looking back at the camera with soft smiles', 'standing between carved pillars in a shaft of morning light, close portrait, serene faces to camera', 'sitting on the steps sharing a quiet laugh, marigolds in the foreground, faces clear', 'a gentle forehead touch in profile against carved stone, then turning together toward the lens'],
+    },
+    'palaceEditorialDaylight': {
+        scene: 'A heritage palace editorial in bright daylight: arched jharokha windows, painted fresco walls, a sunlit courtyard with a fountain, grand scale with clean editorial composition.',
+        styleLock: 'Heritage Palace Editorial, crisp daylight, ivory stone with jewel-tone accents, magazine composition, **added cinematic filmy grain, opulent textures, confident expressions, faces sharp**.',
+        description: 'Palace Editorial: Jharokhas & Courtyard Light',
+        poseFocus: ['standing framed inside a jharokha arch, poised editorial portrait, looking directly at the camera', 'walking across the sunlit courtyard hand in hand, outfit flowing, glancing back with a smile', 'seated on courtyard steps by the fountain, regal but relaxed, faces turned to the lens', 'close editorial portrait against a painted fresco wall, intricate outfit detail, serene confident faces'],
+    },
 };
 
 export const outfitOptions = {
@@ -187,5 +217,17 @@ export const outfitOptions = {
     'vintageGlam': {
         name: 'Vintage Glam',
         description: 'Vintage Glam: 1930s inspired **black velvet slip dress with pearl accents** for the woman, and a deep maroon double-breasted suit jacket with wide lapels and a pocket square for the man. Vintage, opulent formal wear.',
+    },
+    'haldiYellow': {
+        name: 'Haldi Yellow',
+        description: 'Haldi Yellow: Woman in a **bright turmeric-yellow lehenga or saree with marigold flower jewellery** and fresh, minimal makeup. Man in a **yellow kurta with ivory pyjama** and a marigold garland. Sunlit, joyful, traditional Haldi styling.',
+    },
+    'mehndiGreenPink': {
+        name: 'Mehndi Green & Pink',
+        description: 'Mehndi Green and Pink: Woman in a **rani-pink and leaf-green lehenga with mirror-work dupatta**, hennaed hands and floral jewellery. Man in a **deep green kurta with embroidered Nehru jacket** and cream churidar. Festive Mehndi styling.',
+    },
+    'sangeetSequin': {
+        name: 'Sangeet Sequin Glam',
+        description: 'Sangeet Sequin Glam: Woman in a **sequinned cocktail saree or shimmering lehenga** made for dancing, statement earrings, hair in soft waves. Man in a **midnight-blue or black bandhgala with subtle sequin detailing** and slim trousers. Dance-floor ready evening glamour.',
     },
 };

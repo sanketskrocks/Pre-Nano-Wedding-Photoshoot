@@ -1,5 +1,5 @@
 import type { GeneratedImage, Outfit, Scene } from '../types';
-import { pickPoses } from './prompt';
+import { buildFramePrompt, pickPoses } from './prompt';
 
 /**
  * Demo mode: lets anyone explore the full UI — scene/outfit selection,
@@ -103,7 +103,9 @@ export function createDemoImages(
       frameNumber: i + 1,
     }),
     title: `${i + 1}. ${pose.title}`,
-    prompt: null,
+    // Carry the real prompt so prompt transparency and the concept brief
+    // work identically in Demo mode.
+    prompt: buildFramePrompt(scene, outfit, pose.description),
     status: 'success' as const,
   }));
 }

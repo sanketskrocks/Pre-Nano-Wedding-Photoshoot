@@ -4,13 +4,24 @@ import { InputPanel } from './components/InputPanel';
 import { OutputPanel } from './components/OutputPanel';
 import { MessageBox } from './components/MessageBox';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
+import { PromptModal } from './components/PromptModal';
 import { UploadedImage, GeneratedImage, Message, SceneKey, OutfitKey } from './types';
 import { generateSingleImageApi, hasApiKey } from './services/geminiService';
 import { sceneOptions, outfitOptions } from './constants';
 import { buildFramePrompt, pickPoses } from './lib/prompt';
 import { createDemoImages } from './lib/demo';
 import { composeContactSheet } from './lib/contactSheet';
-import { contactSheetDownloadName } from './lib/filenames';
+import { conceptBriefDownloadName, contactSheetDownloadName } from './lib/filenames';
+import {
+  addFavourite,
+  isFavourite,
+  parseFavourites,
+  removeFavourite,
+  serializeFavourites,
+  FAVOURITES_STORAGE_KEY,
+  type FavouriteCombo,
+} from './lib/favourites';
+import { buildConceptBrief } from './lib/brief';
 
 // Extend the Window interface to include lucide
 declare global {
@@ -38,6 +49,21 @@ const App: React.FC = () => {
   const [isBuildingSheet, setIsBuildingSheet] = useState<boolean>(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
+  const [showPrompts, setShowPrompts] = useState<boolean>(false);
+  const [favourites, setFavourites] = useState<FavouriteCombo[]>(() => {
+    try {
+      return parseFavourites(
+        window.localStorage.getItem(FAVOURITES_STORAGE_KEY),
+        Object.keys(sceneOptions),
+        Object.keys(outfitOptions),
+      );
+    } catch {
+      return [];
+    }
+  });
+  // Snapshot of the set currently on screen, so briefs/prompts stay correct
+  // even if the selectors change afterwards.
+  const [lastSet, setLastSet] = useState<{ sceneKey: SceneKey; outfitKey: OutfitKey; demoMode: boolean } | null>(null);
   // Without an API key the app starts in Demo mode so first-time visitors
   // see a working product instead of an error.
   const [demoMode, setDemoMode] = useState<boolean>(() => demoRequestedByUrl() || !hasApiKey);
@@ -49,6 +75,14 @@ const App: React.FC = () => {
     }
   });
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FAVOURITES_STORAGE_KEY, serializeFavourites(favourites));
+    } catch {
+      // Storage unavailable (private mode) — favourites simply won't persist.
+    }
+  }, [favourites]);
+
   const showMessage = useCallback((text: string, type: Message['type']) => {
     setMessage({ text, type });
     // Cleared by the MessageBox component itself
@@ -56,6 +90,7 @@ const App: React.FC = () => {
 
   const runDemoSet = useCallback((sceneKey: SceneKey, outfitKey: OutfitKey) => {
     setGeneratedImages(createDemoImages(sceneOptions[sceneKey], outfitOptions[outfitKey], FRAME_COUNT));
+    setLastSet({ sceneKey, outfitKey, demoMode: true });
   }, []);
 
   // Seed a sample demo set when arriving via ?demo=1.
@@ -135,6 +170,7 @@ const App: React.FC = () => {
       status: 'loading',
     }));
     setGeneratedImages(initialImages);
+    setLastSet({ sceneKey: selectedScene, outfitKey: selectedOutfit, demoMode: false });
 
     const results = await Promise.all(initialImages.map((imageState) => processSingleGeneration(imageState)));
     setGeneratedImages(results);
@@ -193,10 +229,80 @@ const App: React.FC = () => {
     }
   }, [generatedImages, selectedScene, demoMode, showMessage]);
 
+  const handleSaveFavourite = useCallback(() => {
+    if (!selectedScene || !selectedOutfit) return;
+    const label = `${sceneOptions[selectedScene].description.split(':')[0]} × ${outfitOptions[selectedOutfit].name}`;
+    setFavourites((prev) =>
+      addFavourite(prev, { sceneKey: selectedScene, outfitKey: selectedOutfit, label, createdAt: Date.now() }),
+    );
+    showMessage('Favourite combo saved in this browser.', 'success');
+  }, [selectedScene, selectedOutfit, showMessage]);
+
+  const handleApplyFavourite = useCallback(
+    (combo: FavouriteCombo) => {
+      setSelectedScene(combo.sceneKey);
+      setSelectedOutfit(combo.outfitKey);
+      showMessage(`Applied favourite: ${combo.label}`, 'info');
+    },
+    [showMessage],
+  );
+
+  const handleRemoveFavourite = useCallback((combo: FavouriteCombo) => {
+    setFavourites((prev) => removeFavourite(prev, combo.sceneKey, combo.outfitKey));
+  }, []);
+
+  const handleCopyPrompt = useCallback(
+    async (text: string, label: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        showMessage(`${label} copied to clipboard.`, 'success');
+      } catch {
+        showMessage('Copy failed — select the prompt text and copy it manually.', 'error');
+      }
+    },
+    [showMessage],
+  );
+
+  const handleDownloadBrief = useCallback(() => {
+    const set = lastSet ?? (selectedScene && selectedOutfit
+      ? { sceneKey: selectedScene, outfitKey: selectedOutfit, demoMode }
+      : null);
+    if (!set) {
+      showMessage('Pick a scene and outfit first, then download the brief.', 'error');
+      return;
+    }
+    const scene = sceneOptions[set.sceneKey];
+    const brief = buildConceptBrief({
+      scene,
+      outfit: outfitOptions[set.outfitKey],
+      frames: generatedImages.map((img) => ({ title: img.title, prompt: img.prompt })),
+      demoMode: set.demoMode,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    const blob = new Blob([brief], { type: 'text/markdown;charset=utf-8' });
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = conceptBriefDownloadName(scene.description);
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(objectUrl);
+    showMessage('Concept brief downloaded — share it with your photographer.', 'success');
+  }, [lastSet, selectedScene, selectedOutfit, demoMode, generatedImages, showMessage]);
+
   return (
     <div className="min-h-screen p-4 sm:p-8">
       {message && <MessageBox message={message.text} type={message.type} onDismiss={() => setMessage(null)} />}
       {previewImageUrl && <ImagePreviewModal imageUrl={previewImageUrl} onClose={() => setPreviewImageUrl(null)} />}
+      {showPrompts && (
+        <PromptModal
+          images={generatedImages}
+          demoMode={lastSet?.demoMode ?? demoMode}
+          onCopy={handleCopyPrompt}
+          onClose={() => setShowPrompts(false)}
+        />
+      )}
       <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-3xl shadow-2xl border border-pink-100">
         <Header />
         {!hasApiKey && !demoMode && (
@@ -230,6 +336,13 @@ const App: React.FC = () => {
             demoMode={demoMode}
             onDemoModeChange={handleDemoModeChange}
             hasApiKey={hasApiKey}
+            favourites={favourites}
+            currentIsFavourite={
+              selectedScene !== '' && selectedOutfit !== '' && isFavourite(favourites, selectedScene, selectedOutfit)
+            }
+            onSaveFavourite={handleSaveFavourite}
+            onApplyFavourite={handleApplyFavourite}
+            onRemoveFavourite={handleRemoveFavourite}
           />
           <OutputPanel
             images={generatedImages}
@@ -239,6 +352,8 @@ const App: React.FC = () => {
             demoMode={demoMode}
             onDownloadContactSheet={handleDownloadContactSheet}
             isBuildingSheet={isBuildingSheet}
+            onViewPrompts={() => setShowPrompts(true)}
+            onDownloadBrief={handleDownloadBrief}
           />
         </main>
       </div>

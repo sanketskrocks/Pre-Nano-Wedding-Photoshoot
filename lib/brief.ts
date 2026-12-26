@@ -1,0 +1,99 @@
+import type { Outfit, Scene } from '../types';
+import { buildSetInstructions } from './prompt';
+
+/**
+ * Shareable concept brief: a Markdown document a photographer can shoot
+ * from — scene, outfit, style lock, per-frame poses and the exact prompts.
+ * Pure builder, unit-tested in tests/brief.test.ts.
+ */
+
+export interface BriefFrame {
+  title: string;
+  prompt: string | null;
+}
+
+export interface ConceptBriefInput {
+  scene: Scene;
+  outfit: Outfit;
+  frames: BriefFrame[];
+  /** True when the set came from Demo mode; the brief is labelled DEMO. */
+  demoMode: boolean;
+  /** ISO date string (yyyy-mm-dd) injected by the caller for determinism. */
+  date: string;
+}
+
+export function buildConceptBrief({ scene, outfit, frames, demoMode, date }: ConceptBriefInput): string {
+  const lines: string[] = [
+    `# Pre-Wedding Concept Brief${demoMode ? ' (DEMO)' : ''}`,
+    '',
+    `Generated ${date} with Pre-Nano Wedding Photoshoot.`,
+    '',
+  ];
+  if (demoMode) {
+    lines.push(
+      '> DEMO brief: frames are placeholder concept cards, not AI generations.',
+      '> The scene, outfit, poses and prompts below are the real plan — add a',
+      '> Gemini API key in the app to generate the frames.',
+      '',
+    );
+  }
+  lines.push(
+    '## Scene',
+    '',
+    `**${scene.description}**`,
+    '',
+    scene.scene,
+    '',
+    '## Outfit direction',
+    '',
+    `**${outfit.name}**`,
+    '',
+    outfit.description,
+    '',
+    '## Style lock (identical across all frames)',
+    '',
+    scene.styleLock,
+    '',
+    '## Shot list',
+    '',
+  );
+  if (frames.length === 0) {
+    lines.push('_No frames generated yet — generate a set in the app first._', '');
+  } else {
+    frames.forEach((frame, i) => {
+      lines.push(`${i + 1}. **${frame.title}** — 9:16 portrait, faces clear and in focus.`);
+    });
+    lines.push('');
+  }
+  lines.push(
+    '## Photographer notes',
+    '',
+    '- One session, one lighting setup: keep colour tone, mood and filter',
+    '  locked across the set, as in the style lock above.',
+    '- Candid energy over stiff posing: genuine laughter, movement, connection.',
+    '- Faces visible in every frame; check expressions before moving on.',
+    '- Shoot vertical 9:16 masters; crop for print from the full frame.',
+    '',
+    '## Prompt summary (shared set instructions)',
+    '',
+    '```text',
+    buildSetInstructions(scene, outfit),
+    '```',
+    '',
+  );
+  const withPrompts = frames.filter((frame) => frame.prompt);
+  if (withPrompts.length > 0) {
+    lines.push('## Full frame prompts', '');
+    withPrompts.forEach((frame) => {
+      lines.push(`### ${frame.title}`, '', '```text', frame.prompt!, '```', '');
+    });
+  }
+  lines.push(
+    '---',
+    '',
+    'Concepts only: agree the look with the couple before booking locations,',
+    'outfits and crew. Only use reference photos of people who consented.',
+    '',
+  );
+  return lines.join('\n');
+}

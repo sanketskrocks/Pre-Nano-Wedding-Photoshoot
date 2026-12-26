@@ -9,7 +9,7 @@ open an issue to argue for a change in priority.
 
 - [x] Four cohesive 9:16 concept frames from one couple reference photo,
       with scene, outfit and lighting locked across the set
-- [x] 19 curated scenes and 18 outfit directions (`constants.ts`)
+- [x] 24 curated scenes and 21 outfit directions (`constants.ts`)
 - [x] Regenerate a single frame without redoing the whole set
 - [x] Full-screen preview (Escape to close, keyboard accessible)
 - [x] **Demo mode** — explore the full UI with clearly labelled placeholder
@@ -21,17 +21,19 @@ open an issue to argue for a change in priority.
       layout, filename handling and demo cards (`npm test`)
 - [x] Accessibility pass: aria labels, focus-visible states, dialog
       semantics, live-region messages
+- [x] **Live demo** on GitHub Pages (Demo mode; bring-your-own-key warning)
+- [x] **Indian regional scene pack**: Haldi, Mehndi, Sangeet, temple and
+      palace editorial scenes + matching outfits
+- [x] **Prompt transparency**: view and copy each frame's exact prompt
+- [x] **Favourites**: save scene/outfit combinations locally
+- [x] **Concept brief export**: Markdown brief a photographer can shoot from
 
 ## Next
 
 - [ ] Backend proxy example so a public demo never exposes an API key
       (today the app is bring-your-own-key and local-first)
-- [ ] Prompt transparency: view and edit the generated prompt before running
-- [ ] Scene pack: Indian regional weddings (Haldi, Mehndi, Sangeet,
-      temple and palace editorial)
-- [ ] Save favourite scene/outfit combinations locally
-- [ ] Shareable concept brief: export scene + outfit + poses as a PDF/text
-      brief a photographer can shoot from
+- [ ] Prompt editing: edit the generated prompt before running
+      (view/copy shipped in v0.3.0)
 - [ ] Component tests and an end-to-end smoke test in Demo mode
 
 ## Later

@@ -1,6 +1,6 @@
 {
   "name": "pre-nano-wedding-photoshoot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -26,7 +26,7 @@
   "description": "Open-source AI pre-wedding photoshoot concept generator: one couple reference photo, curated scenes and outfits, four cohesive cinematic 9:16 concept frames.",
   "license": "MIT",
   "author": "sanketskrocks",
-  "homepage": "https://github.com/sanketskrocks/Pre-Nano-Wedding-Photoshoot",
+  "homepage": "https://sanketskrocks.github.io/Pre-Nano-Wedding-Photoshoot/",
   "repository": {
     "type": "git",
     "url": "https://github.com/sanketskrocks/Pre-Nano-Wedding-Photoshoot.git"

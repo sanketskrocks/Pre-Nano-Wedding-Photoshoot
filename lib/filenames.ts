@@ -33,3 +33,8 @@ export function frameDownloadName(title: string): string {
 export function contactSheetDownloadName(sceneDescription: string): string {
   return `pre-wedding-contact-sheet-${sanitizeFileName(sceneDescription)}.png`;
 }
+
+/** Download filename for a concept brief of a whole set. */
+export function conceptBriefDownloadName(sceneDescription: string): string {
+  return `pre-wedding-concept-brief-${sanitizeFileName(sceneDescription)}.md`;
+}

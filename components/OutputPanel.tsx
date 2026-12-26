@@ -11,6 +11,8 @@ interface OutputPanelProps {
   demoMode: boolean;
   onDownloadContactSheet: () => void;
   isBuildingSheet: boolean;
+  onViewPrompts: () => void;
+  onDownloadBrief: () => void;
 }
 
 const Placeholder: React.FC<{ demoMode: boolean }> = ({ demoMode }) => (
@@ -32,6 +34,8 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
   demoMode,
   onDownloadContactSheet,
   isBuildingSheet,
+  onViewPrompts,
+  onDownloadBrief,
 }) => {
   const successCount = images.filter((img) => img.status === 'success' && img.url).length;
 
@@ -60,13 +64,35 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
           />
         )}
       </div>
+      {images.length > 0 && (
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <button
+            type="button"
+            onClick={onViewPrompts}
+            aria-label="View and copy the prompt behind each frame"
+            className="flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 font-semibold text-gray-900 transition hover:bg-pink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+          >
+            <i data-lucide="scroll-text" className="w-4 h-4" aria-hidden="true"></i>
+            <span>View prompts</span>
+          </button>
+          <button
+            type="button"
+            onClick={onDownloadBrief}
+            aria-label="Download concept brief for the photographer as a Markdown file"
+            className="flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 font-semibold text-gray-900 transition hover:bg-pink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+          >
+            <i data-lucide="file-down" className="w-4 h-4" aria-hidden="true"></i>
+            <span>Concept brief (.md)</span>
+          </button>
+        </div>
+      )}
       {successCount > 0 && (
         <button
           type="button"
           onClick={onDownloadContactSheet}
           disabled={isGenerating || isBuildingSheet}
           aria-label={`Download contact sheet with all ${successCount} frames in one PNG`}
-          className="mt-6 w-full flex items-center justify-center gap-2 rounded-xl bg-pink-600 px-4 py-3 font-semibold text-white transition hover:bg-pink-500 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+          className="mt-3 w-full flex items-center justify-center gap-2 rounded-xl bg-pink-600 px-4 py-3 font-semibold text-white transition hover:bg-pink-500 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
         >
           {isBuildingSheet ? (
             <>
