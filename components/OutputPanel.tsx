@@ -1,6 +1,6 @@
-
 import React from 'react';
 import { ImageGrid } from './ImageGrid';
+import { Spinner } from './Spinner';
 import { GeneratedImage } from '../types';
 
 interface OutputPanelProps {
@@ -8,26 +8,79 @@ interface OutputPanelProps {
   onRegenerate: (id: number) => void;
   onPreview: (url: string) => void;
   isGenerating: boolean;
+  demoMode: boolean;
+  onDownloadContactSheet: () => void;
+  isBuildingSheet: boolean;
 }
 
-const Placeholder: React.FC = () => (
-    <div className="text-gray-500 text-center flex-grow flex flex-col justify-center items-center h-full">
-        <i data-lucide="camera" className="w-10 h-10 mx-auto mb-2"></i>
-        <p>Your 4 AI generated images will appear here.</p>
-    </div>
+const Placeholder: React.FC<{ demoMode: boolean }> = ({ demoMode }) => (
+  <div className="text-gray-500 text-center flex-grow flex flex-col justify-center items-center h-full">
+    <i data-lucide="camera" className="w-10 h-10 mx-auto mb-2" aria-hidden="true"></i>
+    <p>
+      {demoMode
+        ? 'Your demo concept set will appear here — pick a scene and outfit, then generate.'
+        : 'Your 4 AI generated images will appear here.'}
+    </p>
+  </div>
 );
 
-export const OutputPanel: React.FC<OutputPanelProps> = ({ images, onRegenerate, onPreview, isGenerating }) => {
+export const OutputPanel: React.FC<OutputPanelProps> = ({
+  images,
+  onRegenerate,
+  onPreview,
+  isGenerating,
+  demoMode,
+  onDownloadContactSheet,
+  isBuildingSheet,
+}) => {
+  const successCount = images.filter((img) => img.status === 'success' && img.url).length;
+
   return (
-    <div className="lg:w-1/2 p-6 rounded-xl bg-gray-900 shadow-2xl flex flex-col min-h-[30rem] lg:min-h-0">
-      <h2 className="text-xl font-semibold text-white text-center mb-6">Output Results</h2>
-      <div className="flex-grow flex flex-col">
-        {images.length === 0 ? (
-          <Placeholder />
-        ) : (
-          <ImageGrid images={images} onRegenerate={onRegenerate} onPreview={onPreview} isGenerating={isGenerating} />
+    <section
+      aria-label="Generated photoshoot frames"
+      className="lg:w-1/2 p-6 rounded-xl bg-gray-900 shadow-2xl flex flex-col min-h-[30rem] lg:min-h-0"
+    >
+      <div className="flex items-center justify-center gap-3 mb-6">
+        <h2 className="text-xl font-semibold text-white text-center">Output Results</h2>
+        {demoMode && (
+          <span className="rounded-full bg-pink-600 px-2.5 py-0.5 text-xs font-bold tracking-widest text-white">
+            DEMO
+          </span>
         )}
       </div>
-    </div>
+      <div className="flex-grow flex flex-col">
+        {images.length === 0 ? (
+          <Placeholder demoMode={demoMode} />
+        ) : (
+          <ImageGrid
+            images={images}
+            onRegenerate={onRegenerate}
+            onPreview={onPreview}
+            isGenerating={isGenerating}
+          />
+        )}
+      </div>
+      {successCount > 0 && (
+        <button
+          type="button"
+          onClick={onDownloadContactSheet}
+          disabled={isGenerating || isBuildingSheet}
+          aria-label={`Download contact sheet with all ${successCount} frames in one PNG`}
+          className="mt-6 w-full flex items-center justify-center gap-2 rounded-xl bg-pink-600 px-4 py-3 font-semibold text-white transition hover:bg-pink-500 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
+        >
+          {isBuildingSheet ? (
+            <>
+              <Spinner />
+              <span>Building contact sheet...</span>
+            </>
+          ) : (
+            <>
+              <i data-lucide="layout-grid" className="w-4 h-4" aria-hidden="true"></i>
+              <span>Download contact sheet (all {successCount} frames, one PNG)</span>
+            </>
+          )}
+        </button>
+      )}
+    </section>
   );
 };

@@ -27,7 +27,7 @@ export const OutfitSelector: React.FC<OutfitSelectorProps> = ({ selectedOutfit, 
         id="outfitSelect"
         value={selectedOutfit}
         onChange={(e) => onOutfitChange(e.target.value as OutfitKey | '')}
-        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500 transition shadow-sm"
+        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-pink-500 focus:outline-none transition shadow-sm"
       >
         <option value="" disabled>--- Select an outfit style ---</option>
         {Object.entries(outfitOptions).map(([key, value]) => (

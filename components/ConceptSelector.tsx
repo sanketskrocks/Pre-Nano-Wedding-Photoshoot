@@ -35,7 +35,7 @@ export const SceneSelector: React.FC<SceneSelectorProps> = ({ selectedScene, onS
         id="sceneSelect"
         value={selectedScene}
         onChange={(e) => onSceneChange(e.target.value as SceneKey | '')}
-        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-pink-500 focus:border-pink-500 transition shadow-sm"
+        className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-pink-500 focus:border-pink-500 focus:outline-none transition shadow-sm"
       >
         <option value="" disabled>--- Select a dream scene ---</option>
         {Object.entries(sceneOptions).map(([key, value]) => (

@@ -81,7 +81,7 @@ const UploadSlot: React.FC<{
   return (
     <label 
       htmlFor={id} 
-      className={`upload-area text-pink-600 group w-full relative cursor-pointer flex items-center justify-center p-2 h-28 border-2 border-dashed rounded-xl transition-colors ${borderStyle}`}
+      className={`upload-area text-pink-600 group w-full relative cursor-pointer flex items-center justify-center p-2 h-28 border-2 border-dashed rounded-xl transition-colors focus-within:ring-2 focus-within:ring-pink-500 focus-within:ring-offset-2 ${borderStyle}`}
       onDragOver={handleDragOver}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}
@@ -92,8 +92,9 @@ const UploadSlot: React.FC<{
         id={id}
         accept="image/*"
         onChange={handleFileChange}
-        className="hidden"
+        className="sr-only"
         disabled={isProcessing}
+        aria-label="Upload a reference photo of the couple"
       />
       {preview && !isProcessing && (
         <img src={preview} alt={`Preview`} className="w-full h-full object-cover rounded-lg" />

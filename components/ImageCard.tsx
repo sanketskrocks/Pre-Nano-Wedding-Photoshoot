@@ -2,6 +2,7 @@
 import React from 'react';
 import { GeneratedImage } from '../types';
 import { Spinner } from './Spinner';
+import { frameDownloadName } from '../lib/filenames';
 
 interface ImageCardProps {
   image: GeneratedImage;
@@ -16,8 +17,7 @@ export const ImageCard: React.FC<ImageCardProps> = ({ image, onRegenerate, onPre
     if (image.url) {
       const a = document.createElement('a');
       a.href = image.url;
-      const safeTitle = image.title.replace(/[^a-zA-Z0-9]/g, '-').toLowerCase();
-      a.download = `pre-wedding-${safeTitle}.png`;
+      a.download = frameDownloadName(image.title);
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -41,12 +41,17 @@ export const ImageCard: React.FC<ImageCardProps> = ({ image, onRegenerate, onPre
             </div>
           )}
           {image.url && image.status === 'success' && (
-             <div className="relative group w-full h-full" onClick={() => onPreview(image.url!)}>
+             <button
+                type="button"
+                className="relative group block w-full h-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
+                onClick={() => onPreview(image.url!)}
+                aria-label={`Preview frame: ${image.title}`}
+             >
                 <img src={image.url} alt={image.title} className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 transition-all duration-300 flex items-center justify-center cursor-pointer">
-                    <i data-lucide="zoom-in" className="w-8 h-8 text-white opacity-0 group-hover:opacity-100 transition-opacity duration-300"></i>
-                </div>
-            </div>
+                <span className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-40 group-focus-visible:bg-opacity-40 transition-all duration-300 flex items-center justify-center" aria-hidden="true">
+                    <i data-lucide="zoom-in" className="w-8 h-8 text-white opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-300"></i>
+                </span>
+            </button>
           )}
         </div>
       </div>
@@ -54,15 +59,19 @@ export const ImageCard: React.FC<ImageCardProps> = ({ image, onRegenerate, onPre
         {image.status === 'success' && (
           <>
             <button
+              type="button"
               onClick={handleDownload}
-              className="bg-white text-gray-800 text-xs font-medium py-1 px-3 rounded-full hover:bg-gray-100 transition duration-200 flex items-center"
+              aria-label={`Download frame: ${image.title}`}
+              className="bg-white text-gray-800 text-xs font-medium py-1 px-3 rounded-full hover:bg-gray-100 transition duration-200 flex items-center focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
               disabled={isGenerating}
             >
               <i data-lucide="download" className="w-3 h-3 inline mr-1"></i> Download
             </button>
             <button
+              type="button"
               onClick={() => onRegenerate(image.id)}
-              className="bg-yellow-500 text-white text-xs font-medium py-1 px-3 rounded-full hover:bg-yellow-600 transition duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+              aria-label={`Regenerate frame: ${image.title}`}
+              className="bg-yellow-500 text-white text-xs font-medium py-1 px-3 rounded-full hover:bg-yellow-600 transition duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300"
               disabled={isGenerating}
             >
               <i data-lucide="rotate-ccw" className="w-3 h-3 inline mr-1"></i> Regenerate

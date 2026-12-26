@@ -14,7 +14,10 @@ interface InputPanelProps {
   onGenerate: () => void;
   isGenerating: boolean;
   uploadedImage: UploadedImage | null;
-  showMessage: (text: string, type: Message['type'], duration?: number) => void;
+  showMessage: (text: string, type: Message['type']) => void;
+  demoMode: boolean;
+  onDemoModeChange: (enabled: boolean) => void;
+  hasApiKey: boolean;
 }
 
 export const InputPanel: React.FC<InputPanelProps> = ({
@@ -27,17 +30,56 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   isGenerating,
   uploadedImage,
   showMessage,
+  demoMode,
+  onDemoModeChange,
+  hasApiKey,
 }) => {
-  const isReady = uploadedImage !== null && selectedScene !== '' && selectedOutfit !== '';
-  
+  // Demo mode needs no photo and no API key — just a scene and an outfit.
+  const isReady = demoMode
+    ? selectedScene !== '' && selectedOutfit !== ''
+    : uploadedImage !== null && selectedScene !== '' && selectedOutfit !== '';
+
   return (
     <div className="lg:w-1/2 space-y-6">
+      <div className="flex items-center justify-between gap-4 rounded-xl border border-pink-200 bg-pink-50 px-4 py-3">
+        <div>
+          <p id="demoModeLabel" className="text-sm font-semibold text-gray-800">
+            Demo mode
+          </p>
+          <p className="text-xs text-gray-500">
+            {demoMode
+              ? 'Placeholder concept cards — no API key or photo needed.'
+              : hasApiKey
+                ? 'Off: real AI generation with your Gemini API key.'
+                : 'Off, and no API key is configured — generation will not run.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={demoMode}
+          aria-labelledby="demoModeLabel"
+          onClick={() => onDemoModeChange(!demoMode)}
+          className={`relative h-7 w-12 shrink-0 rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2 ${
+            demoMode ? 'bg-pink-600' : 'bg-gray-300'
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${
+              demoMode ? 'left-[1.375rem]' : 'left-0.5'
+            }`}
+          />
+        </button>
+      </div>
+
       <ImageUploader onImageUpload={onImageUpload} showMessage={showMessage} />
       <SceneSelector selectedScene={selectedScene} onSceneChange={onSceneChange} />
       <OutfitSelector selectedOutfit={selectedOutfit} onOutfitChange={onOutfitChange} />
       <button
+        type="button"
         onClick={onGenerate}
-        className="w-full flex items-center justify-center bg-pink-600 text-white font-bold py-3 rounded-xl hover:bg-pink-700 transition duration-200 shadow-lg shadow-pink-200 disabled:opacity-50 disabled:cursor-not-allowed"
+        aria-label={demoMode ? 'Generate demo concept set' : 'Generate four photoshoot variations'}
+        className="w-full flex items-center justify-center bg-pink-600 text-white font-bold py-3 rounded-xl hover:bg-pink-700 transition duration-200 shadow-lg shadow-pink-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2"
         disabled={!isReady || isGenerating}
       >
         {isGenerating ? (
@@ -45,12 +87,19 @@ export const InputPanel: React.FC<InputPanelProps> = ({
             <Spinner />
             <span className="ml-3">Generating your cinematic photoshoot...</span>
           </>
+        ) : demoMode ? (
+          <span>Generate Demo Concept Set ✨</span>
         ) : (
-          <>
-            <span>Generate 4 Randomized Photoshoot Variations ✨</span>
-          </>
+          <span>Generate 4 Randomized Photoshoot Variations ✨</span>
         )}
       </button>
+      {!isReady && (
+        <p className="text-xs text-gray-500 text-center" aria-live="polite">
+          {demoMode
+            ? 'Pick a scene and an outfit to generate a demo set.'
+            : 'Upload a reference photo, then pick a scene and an outfit.'}
+        </p>
+      )}
     </div>
   );
 };

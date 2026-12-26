@@ -1,0 +1,109 @@
+import type { GeneratedImage, Outfit, Scene } from '../types';
+import { pickPoses } from './prompt';
+
+/**
+ * Demo mode: lets anyone explore the full UI — scene/outfit selection,
+ * the four-frame set, preview, downloads and the contact sheet — with no
+ * API key and no photo upload.
+ *
+ * Demo frames are clearly labelled placeholder concept cards rendered as
+ * inline SVG. They are never presented as AI generations: every card says
+ * DEMO and explains that a Gemini API key produces real frames.
+ */
+
+const GRADIENTS: Array<[string, string]> = [
+  ['#831843', '#db2777'],
+  ['#1e3a8a', '#7c3aed'],
+  ['#7c2d12', '#f59e0b'],
+  ['#064e3b', '#10b981'],
+  ['#500724', '#f472b6'],
+  ['#111827', '#6b7280'],
+];
+
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/** Wrap text to a max character width for the SVG card. */
+export function wrapText(text: string, maxChars: number): string[] {
+  const words = text.split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    if (line.length > 0 && line.length + 1 + word.length > maxChars) {
+      lines.push(line);
+      line = word;
+    } else {
+      line = line.length > 0 ? `${line} ${word}` : word;
+    }
+  }
+  if (line.length > 0) lines.push(line);
+  return lines;
+}
+
+export interface DemoCardInput {
+  sceneDescription: string;
+  outfitName: string;
+  poseTitle: string;
+  frameNumber: number;
+}
+
+/** One labelled DEMO placeholder card as an SVG data URI (9:16, 540x960). */
+export function demoCardDataUri({ sceneDescription, outfitName, poseTitle, frameNumber }: DemoCardInput): string {
+  const [from, to] = GRADIENTS[(frameNumber - 1) % GRADIENTS.length];
+  const poseLines = wrapText(poseTitle, 26).slice(0, 4);
+  const sceneLines = wrapText(sceneDescription, 34).slice(0, 2);
+  const poseText = poseLines
+    .map((line, i) => `<text x="270" y="${470 + i * 44}" font-size="34" font-weight="600" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${escapeXml(line)}</text>`)
+    .join('');
+  const sceneText = sceneLines
+    .map((line, i) => `<text x="270" y="${700 + i * 34}" font-size="24" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${escapeXml(line)}</text>`)
+    .join('');
+
+  const svg = [
+    '<svg xmlns="http://www.w3.org/2000/svg" width="540" height="960" viewBox="0 0 540 960">',
+    '<defs>',
+    `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient>`,
+    '</defs>',
+    '<rect width="540" height="960" fill="url(#g)"/>',
+    '<circle cx="270" cy="300" r="86" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>',
+    '<circle cx="270" cy="300" r="34" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>',
+    `<text x="270" y="120" font-size="30" font-weight="800" letter-spacing="8" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">DEMO</text>`,
+    `<text x="270" y="162" font-size="21" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Placeholder concept card ${frameNumber} of 4</text>`,
+    poseText,
+    sceneText,
+    `<text x="270" y="800" font-size="24" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Outfit: ${escapeXml(outfitName)}</text>`,
+    '<text x="270" y="884" font-size="20" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Add a Gemini API key for real AI frames</text>',
+    '</svg>',
+  ].join('');
+
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/**
+ * Build a full demo set for a scene/outfit, in the same shape the real
+ * generator produces, so preview/download/contact-sheet all work unchanged.
+ */
+export function createDemoImages(
+  scene: Scene,
+  outfit: Outfit,
+  count = 4,
+  random: () => number = Math.random,
+): GeneratedImage[] {
+  return pickPoses(scene, count, random).map((pose, i) => ({
+    id: i + 1,
+    url: demoCardDataUri({
+      sceneDescription: scene.description,
+      outfitName: outfit.name,
+      poseTitle: pose.title,
+      frameNumber: i + 1,
+    }),
+    title: `${i + 1}. ${pose.title}`,
+    prompt: null,
+    status: 'success' as const,
+  }));
+}

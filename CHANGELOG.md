@@ -3,7 +3,31 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
-## [0.1.0] - Unreleased
+## [0.2.0] - 2026-12-26
+
+### Added
+
+- Demo mode: explore the full UI with clearly labelled placeholder concept
+  cards — no API key and no photo upload needed. Deep-link with `?demo=1`.
+  Without a configured key the app now starts in Demo mode instead of
+  failing, and shows friendly setup guidance.
+- Contact-sheet download: compose all generated frames into one labelled
+  PNG for easy sharing with a partner or photographer.
+- Unit tests (Vitest) for prompt construction, pose picking, contact-sheet
+  layout maths, filename sanitisation and demo-card generation.
+  Run with `npm test`; CI runs them on every push/PR.
+- Accessibility: keyboard-operable frame preview, aria labels on all
+  actions, focus-visible rings, dialog semantics with initial focus,
+  live-region status messages, labelled upload control.
+
+### Changed
+
+- Prompt construction and pose picking extracted to `lib/prompt.ts` so the
+  style/outfit lock wording is reviewable and tested in one place.
+- Gemini client is created lazily; a missing key raises a clear,
+  actionable error instead of an SDK failure.
+
+## [0.1.0] - 2026-12-26
 
 ### Added
 

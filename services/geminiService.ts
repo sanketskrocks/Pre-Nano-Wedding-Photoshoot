@@ -1,13 +1,40 @@
 import { GoogleGenAI, Modality } from '@google/genai';
 import { UploadedImage } from '../types';
 
-if (!process.env.API_KEY) {
-    // In a real app, you'd want to handle this more gracefully.
-    // For this environment, we assume API_KEY is set.
-    console.warn("API_KEY environment variable not set. API calls will fail.");
+/**
+ * The API key is injected at build time from GEMINI_API_KEY (see
+ * vite.config.ts and .env.example). It is optional: without one the app
+ * runs in Demo mode and this service throws a friendly, actionable error
+ * instead of failing cryptically inside the SDK.
+ */
+export function isApiKeyConfigured(value: string | undefined): boolean {
+    return typeof value === 'string' && value.trim().length > 0;
 }
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
+export const hasApiKey = isApiKeyConfigured(process.env.API_KEY);
+
+export class MissingApiKeyError extends Error {
+    constructor() {
+        super(
+            'No Gemini API key is configured. Copy .env.example to .env.local, ' +
+            'set GEMINI_API_KEY, and restart — or switch on Demo mode to explore ' +
+            'the app without a key.',
+        );
+        this.name = 'MissingApiKeyError';
+    }
+}
+
+let client: GoogleGenAI | null = null;
+
+function getClient(): GoogleGenAI {
+    if (!hasApiKey) {
+        throw new MissingApiKeyError();
+    }
+    if (!client) {
+        client = new GoogleGenAI({ apiKey: process.env.API_KEY! });
+    }
+    return client;
+}
 
 const SYSTEM_INSTRUCTION = `**CRITICAL DIRECTIVE: DUAL-SUBJECT FACIAL LOCK PROTOCOL**
 This is a non-negotiable, multi-phase protocol. Adherence is mandatory. Any deviation from this protocol constitutes a critical task failure.
@@ -47,7 +74,7 @@ export const generateSingleImageApi = async (prompt: string, images: UploadedIma
     });
 
     try {
-        const response = await ai.models.generateContent({
+        const response = await getClient().models.generateContent({
             model: 'gemini-2.5-flash-image',
             contents: { parts: contentParts },
             config: {
@@ -74,6 +101,9 @@ export const generateSingleImageApi = async (prompt: string, images: UploadedIma
 
         return `data:image/png;base64,${base64Data}`;
     } catch (error) {
+        if (error instanceof MissingApiKeyError) {
+            throw error;
+        }
         console.error("Gemini API call failed:", error);
         if (error instanceof Error) {
             throw new Error(`Gemini API Error: ${error.message}`);

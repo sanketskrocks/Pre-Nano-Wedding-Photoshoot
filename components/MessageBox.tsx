@@ -29,6 +29,7 @@ export const MessageBox: React.FC<MessageBoxProps> = ({ message, type, onDismiss
     <div
       className={`fixed top-4 left-1/2 -translate-x-1/2 p-4 rounded-lg shadow-xl text-white z-50 transition-opacity duration-300 ${bgColor} ${visible ? 'opacity-100' : 'opacity-0'}`}
       role="alert"
+      aria-live="polite"
     >
       {message}
     </div>

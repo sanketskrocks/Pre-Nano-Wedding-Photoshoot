@@ -1,5 +1,5 @@
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 
 interface ImagePreviewModalProps {
   imageUrl: string;
@@ -7,7 +7,11 @@ interface ImagePreviewModalProps {
 }
 
 export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ imageUrl, onClose }) => {
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+
   useEffect(() => {
+    // Move focus into the dialog so keyboard users land on Close.
+    closeButtonRef.current?.focus();
     // Add icon support to the newly mounted component
     if (window.lucide) {
       window.lucide.createIcons();
@@ -32,13 +36,18 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ imageUrl, 
   }, [onClose]);
 
   return (
-    <div 
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Image preview. Press Escape to close."
       className="fixed inset-0 bg-black bg-opacity-80 z-50 flex items-center justify-center p-4 animate-fade-in"
       onClick={onClose} // Close on backdrop click
     >
-      <button 
+      <button
+        type="button"
+        ref={closeButtonRef}
         onClick={onClose}
-        className="absolute top-4 right-4 text-white hover:text-gray-300 transition-colors"
+        className="absolute top-4 right-4 text-white hover:text-gray-300 transition-colors rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
         aria-label="Close image preview"
       >
         <i data-lucide="x" className="w-8 h-8"></i>
