@@ -1,5 +1,6 @@
 
 import React, { useEffect, useRef } from 'react';
+import { Icon } from './Icon';
 
 interface ImagePreviewModalProps {
   imageUrl: string;
@@ -12,11 +13,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ imageUrl, 
   useEffect(() => {
     // Move focus into the dialog so keyboard users land on Close.
     closeButtonRef.current?.focus();
-    // Add icon support to the newly mounted component
-    if (window.lucide) {
-      window.lucide.createIcons();
-    }
-    
+
     // Handle escape key to close modal
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -50,7 +47,7 @@ export const ImagePreviewModal: React.FC<ImagePreviewModalProps> = ({ imageUrl, 
         className="absolute top-4 right-4 text-white hover:text-gray-300 transition-colors rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400"
         aria-label="Close image preview"
       >
-        <i data-lucide="x" className="w-8 h-8"></i>
+        <Icon name="x" className="h-8 w-8" />
       </button>
 
       <div 

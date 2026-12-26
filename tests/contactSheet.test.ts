@@ -47,3 +47,40 @@ describe('computeContactSheetLayout', () => {
     expect(() => computeContactSheetLayout(2.5)).toThrow(RangeError);
   });
 });
+
+import { layoutCaption } from '../lib/contactSheet';
+
+// Fake measure: every character is half the font size wide.
+const measure = (text: string, fontSize: number) => text.length * fontSize * 0.5;
+
+describe('layoutCaption', () => {
+  it('keeps a short title on one line at full size', () => {
+    const caption = layoutCaption('1. Golden Hour', 524, measure);
+    expect(caption.lines).toEqual(['1. Golden Hour']);
+    expect(caption.fontSize).toBe(28);
+  });
+
+  it('wraps a long pose title onto two lines instead of squashing it', () => {
+    const title = '2. Walking Hand in Hand Through the Palace Courtyard at Sunset';
+    const caption = layoutCaption(title, 524, measure);
+    expect(caption.lines).toHaveLength(2);
+    for (const line of caption.lines) {
+      expect(measure(line, caption.fontSize)).toBeLessThanOrEqual(524);
+    }
+    expect(caption.lines.join(' ')).toContain('Walking Hand in Hand');
+  });
+
+  it('truncates with an ellipsis when two lines are not enough', () => {
+    const title = Array.from({ length: 30 }, (_, i) => `word${i}`).join(' ');
+    const caption = layoutCaption(title, 300, measure);
+    expect(caption.lines).toHaveLength(2);
+    expect(caption.lines[1].endsWith('…')).toBe(true);
+    for (const line of caption.lines) {
+      expect(measure(line, caption.fontSize)).toBeLessThanOrEqual(300);
+    }
+  });
+
+  it('handles empty titles', () => {
+    expect(layoutCaption('   ', 524, measure).lines).toEqual([]);
+  });
+});

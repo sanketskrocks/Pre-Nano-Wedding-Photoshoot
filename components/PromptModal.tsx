@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { GeneratedImage } from '../types';
+import { Icon } from './Icon';
 
 interface PromptModalProps {
   images: GeneratedImage[];
@@ -18,9 +19,6 @@ export const PromptModal: React.FC<PromptModalProps> = ({ images, demoMode, onCo
 
   useEffect(() => {
     closeButtonRef.current?.focus();
-    if (window.lucide) {
-      window.lucide.createIcons();
-    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
@@ -60,7 +58,7 @@ export const PromptModal: React.FC<PromptModalProps> = ({ images, demoMode, onCo
             aria-label="Close prompt viewer"
             className="rounded-full text-gray-500 hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
           >
-            <i data-lucide="x" className="w-6 h-6" aria-hidden="true"></i>
+            <Icon name="x" className="h-6 w-6" />
           </button>
         </div>
         <p className="text-sm text-gray-500 mb-4">

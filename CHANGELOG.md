@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.3.1] - 2026-12-26
+
+### Fixed
+
+- Contact-sheet download no longer blanks the page: removed the lucide
+  CDN script whose `createIcons()` replaced React-owned elements behind
+  React's back (crashing React when the download button swapped to a
+  spinner); icons are now inline React SVGs. Downloads also revoke
+  object URLs after a delay instead of immediately.
+- Mobile layout: per-frame Download/Regenerate buttons stack/wrap
+  instead of overlapping and truncating, and pose headings wrap cleanly
+  instead of being clipped by the cards.
+- Contact-sheet captions are no longer horizontally squished: titles
+  wrap onto up to two lines at a readable size (ellipsis if still too
+  long) instead of being scaled to fit one line.
+
 ## [0.3.0] - 2026-12-26
 
 ### Added

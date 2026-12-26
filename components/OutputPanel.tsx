@@ -2,6 +2,7 @@ import React from 'react';
 import { ImageGrid } from './ImageGrid';
 import { Spinner } from './Spinner';
 import { GeneratedImage } from '../types';
+import { Icon } from './Icon';
 
 interface OutputPanelProps {
   images: GeneratedImage[];
@@ -17,7 +18,7 @@ interface OutputPanelProps {
 
 const Placeholder: React.FC<{ demoMode: boolean }> = ({ demoMode }) => (
   <div className="text-gray-500 text-center flex-grow flex flex-col justify-center items-center h-full">
-    <i data-lucide="camera" className="w-10 h-10 mx-auto mb-2" aria-hidden="true"></i>
+    <Icon name="camera" className="mx-auto mb-2 h-10 w-10" />
     <p>
       {demoMode
         ? 'Your demo concept set will appear here — pick a scene and outfit, then generate.'
@@ -42,7 +43,7 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
   return (
     <section
       aria-label="Generated photoshoot frames"
-      className="lg:w-1/2 p-6 rounded-xl bg-gray-900 shadow-2xl flex flex-col min-h-[30rem] lg:min-h-0"
+      className="flex min-h-[30rem] min-w-0 flex-col rounded-xl bg-gray-900 p-4 shadow-2xl sm:p-6 lg:min-h-0 lg:w-1/2"
     >
       <div className="flex items-center justify-center gap-3 mb-6">
         <h2 className="text-xl font-semibold text-white text-center">Output Results</h2>
@@ -65,14 +66,14 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
         )}
       </div>
       {images.length > 0 && (
-        <div className="mt-6 grid grid-cols-2 gap-3">
+        <div className="mt-6 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
           <button
             type="button"
             onClick={onViewPrompts}
             aria-label="View and copy the prompt behind each frame"
             className="flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 font-semibold text-gray-900 transition hover:bg-pink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
           >
-            <i data-lucide="scroll-text" className="w-4 h-4" aria-hidden="true"></i>
+            <Icon name="scroll-text" className="h-4 w-4 shrink-0" />
             <span>View prompts</span>
           </button>
           <button
@@ -81,7 +82,7 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
             aria-label="Download concept brief for the photographer as a Markdown file"
             className="flex items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 font-semibold text-gray-900 transition hover:bg-pink-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-gray-900"
           >
-            <i data-lucide="file-down" className="w-4 h-4" aria-hidden="true"></i>
+            <Icon name="file-down" className="h-4 w-4 shrink-0" />
             <span>Concept brief (.md)</span>
           </button>
         </div>
@@ -101,8 +102,8 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
             </>
           ) : (
             <>
-              <i data-lucide="layout-grid" className="w-4 h-4" aria-hidden="true"></i>
-              <span>Download contact sheet (all {successCount} frames, one PNG)</span>
+              <Icon name="layout-grid" className="h-4 w-4 shrink-0" />
+              <span className="text-center">Download contact sheet (all {successCount} frames, one PNG)</span>
             </>
           )}
         </button>

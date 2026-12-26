@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react';
 import { UploadedImage, Message } from '../types';
 import { Spinner } from './Spinner';
+import { Icon } from './Icon';
 
 interface ImageUploaderProps {
   onImageUpload: (image: UploadedImage | null) => void;
@@ -101,7 +102,7 @@ const UploadSlot: React.FC<{
       )}
       {!preview && !isProcessing && (
         <div className="text-center">
-          <i data-lucide="image-plus" className="w-6 h-6 mx-auto mb-1"></i>
+          <Icon name="image-plus" className="mx-auto mb-1 h-6 w-6" />
           <p className="text-sm font-medium group-hover:underline">Upload Couple's Photo</p>
         </div>
       )}

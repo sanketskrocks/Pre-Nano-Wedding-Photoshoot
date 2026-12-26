@@ -44,7 +44,7 @@ export interface ContactSheetLayout {
 const DEFAULTS = {
   cellWidth: 540,
   gap: 24,
-  labelHeight: 56,
+  labelHeight: 88,
   headerHeight: 120,
 } as const;
 
@@ -89,7 +89,7 @@ export function computeContactSheetLayout(
       y,
       width: cellWidth,
       height: cellHeight,
-      labelY: y + cellHeight + Math.round(labelHeight * 0.65),
+      labelY: y + cellHeight + Math.round(labelHeight * 0.38),
     };
   });
 
@@ -105,6 +105,63 @@ export function computeContactSheetLayout(
     headerHeight,
     cells,
   };
+}
+
+
+export interface CaptionLayout {
+  lines: string[];
+  fontSize: number;
+  lineHeight: number;
+}
+
+/**
+ * Fit a frame title under its cell without ever squashing it.
+ * Canvas fillText's maxWidth argument scales text horizontally, which
+ * made long pose titles illegible; instead wrap onto up to two lines at
+ * a readable size and truncate the last line with an ellipsis if needed.
+ * `measure` returns the rendered width of text at the given font size.
+ */
+export function layoutCaption(
+  title: string,
+  maxWidth: number,
+  measure: (text: string, fontSize: number) => number,
+  options: { fontSize?: number; maxLines?: number } = {},
+): CaptionLayout {
+  const fontSize = options.fontSize ?? 28;
+  const maxLines = options.maxLines ?? 2;
+  const lineHeight = Math.round(fontSize * 1.25);
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return { lines: [], fontSize, lineHeight };
+
+  const lines: string[] = [];
+  let current = '';
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (measure(candidate, fontSize) <= maxWidth || current === '') {
+      current = candidate;
+    } else {
+      lines.push(current);
+      current = word;
+      if (lines.length === maxLines) break;
+    }
+  }
+  if (lines.length < maxLines && current) lines.push(current);
+
+  // Truncate any line that is still too wide (single long word, or the
+  // final line when words were dropped) with a clean ellipsis.
+  const fitted = lines.slice(0, maxLines).map((line, i) => {
+    const isLast = i === Math.min(lines.length, maxLines) - 1;
+    const droppedWords = lines.length > maxLines || (isLast && words.join(' ') !== lines.join(' '));
+    let text = line;
+    if (measure(text, fontSize) > maxWidth || (isLast && droppedWords)) {
+      while (text.length > 1 && measure(`${text}…`, fontSize) > maxWidth) {
+        text = text.slice(0, -1).trimEnd();
+      }
+      text = `${text}…`;
+    }
+    return text;
+  });
+  return { lines: fitted, fontSize, lineHeight };
 }
 
 export interface ContactSheetFrame {
@@ -181,8 +238,15 @@ export async function composeContactSheet(
   layout.cells.forEach((cell, i) => {
     drawCover(ctx, images[i], cell.x, cell.y, cell.width, cell.height);
     ctx.fillStyle = '#f9a8d4';
-    ctx.font = '500 30px Inter, system-ui, sans-serif';
-    ctx.fillText(frames[i].title, cell.x + cell.width / 2, cell.labelY, cell.width);
+    const caption = layoutCaption(frames[i].title, cell.width - 16, (text, size) => {
+      ctx.font = `500 ${size}px Inter, system-ui, sans-serif`;
+      return ctx.measureText(text).width;
+    });
+    ctx.font = `500 ${caption.fontSize}px Inter, system-ui, sans-serif`;
+    caption.lines.forEach((line, lineIndex) => {
+      // No maxWidth argument: it would squash the glyphs horizontally.
+      ctx.fillText(line, cell.x + cell.width / 2, cell.labelY + lineIndex * caption.lineHeight);
+    });
   });
 
   return new Promise((resolve, reject) => {

@@ -22,15 +22,7 @@ import {
   type FavouriteCombo,
 } from './lib/favourites';
 import { buildConceptBrief } from './lib/brief';
-
-// Extend the Window interface to include lucide
-declare global {
-  interface Window {
-    lucide: {
-      createIcons: () => void;
-    };
-  }
-}
+import { downloadBlob } from './lib/download';
 
 const FRAME_COUNT = 4;
 
@@ -68,12 +60,6 @@ const App: React.FC = () => {
   // see a working product instead of an error.
   const [demoMode, setDemoMode] = useState<boolean>(() => demoRequestedByUrl() || !hasApiKey);
   const demoSeeded = useRef(false);
-
-  useEffect(() => {
-    if (window.lucide) {
-      window.lucide.createIcons();
-    }
-  });
 
   useEffect(() => {
     try {
@@ -212,14 +198,7 @@ const App: React.FC = () => {
     try {
       const sceneLabel = selectedScene ? sceneOptions[selectedScene].description : 'Pre-Wedding Concepts';
       const blob = await composeContactSheet(frames, demoMode ? `${sceneLabel} (DEMO)` : sceneLabel);
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      a.download = contactSheetDownloadName(sceneLabel);
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(objectUrl);
+      downloadBlob(blob, contactSheetDownloadName(sceneLabel));
       showMessage('Contact sheet downloaded — all frames in one PNG.', 'success');
     } catch (error) {
       console.error('Contact sheet failed:', error);
@@ -280,14 +259,7 @@ const App: React.FC = () => {
       date: new Date().toISOString().slice(0, 10),
     });
     const blob = new Blob([brief], { type: 'text/markdown;charset=utf-8' });
-    const objectUrl = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = objectUrl;
-    a.download = conceptBriefDownloadName(scene.description);
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(objectUrl);
+    downloadBlob(blob, conceptBriefDownloadName(scene.description));
     showMessage('Concept brief downloaded — share it with your photographer.', 'success');
   }, [lastSet, selectedScene, selectedOutfit, demoMode, generatedImages, showMessage]);
 
