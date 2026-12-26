@@ -92,7 +92,7 @@ export const generateSingleImageApi = async (prompt: string, images: UploadedIma
              throw new Error(`Image generation blocked. Reason: ${firstCandidate.finishReason}.`);
         }
 
-        const imagePart = firstCandidate.content.parts.find(p => p.inlineData);
+        const imagePart = firstCandidate.content?.parts?.find(p => p.inlineData);
         const base64Data = imagePart?.inlineData?.data;
 
         if (!base64Data) {

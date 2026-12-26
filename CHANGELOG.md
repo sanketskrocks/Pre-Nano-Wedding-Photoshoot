@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [Unreleased]
+
+### Changed
+
+- Upgraded dependencies (Dependabot #1–#5, tested together): @google/genai 3,
+  TypeScript 7, Vite 8, @vitejs/plugin-react 6, @types/node 26; added
+  @types/react and @types/react-dom. Fixed the two type errors TypeScript 7
+  surfaced (MessageBox props, possibly-undefined candidate content).
+
 ## [0.2.0] - 2026-12-26
 
 ### Added

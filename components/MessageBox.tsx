@@ -2,7 +2,9 @@
 import React, { useState, useEffect } from 'react';
 import { Message } from '../types';
 
-interface MessageBoxProps extends Message {
+interface MessageBoxProps {
+  message: string;
+  type: Message['type'];
   onDismiss: () => void;
 }
 
