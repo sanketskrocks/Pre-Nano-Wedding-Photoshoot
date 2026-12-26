@@ -38,6 +38,34 @@ real frames with your main face preserved, and exports the same way.*
 - Prompts keep both faces front-facing (never profile) with a
   photorealism block and anti-waxy negative, after the earlier SDXL
   engine was rejected for plastic-looking skin.
+
+## Prompt system (v0.7.0)
+
+Generation quality is mostly prompt craft, so prompts are built like a
+photographer's shot list (`lib/prompt.ts`, unit-tested):
+
+- **Shot variation** — frame 1 is an 85mm chest-up close portrait,
+  frame 2 a 50mm waist-up action shot, frame 3 a 35mm wide
+  environmental shot, frame 4 a 70mm intimate off-centre shot. No two
+  frames share framing.
+- **Physical action staging** — captions become visible beats:
+  turmeric paste smearing a cheek with the brass bowl in hand,
+  marigold petals frozen mid-air, fabric swinging mid-twirl. One
+  simple hand action per frame for correct anatomy.
+- **Skin and expression realism** — visible pores, natural shine,
+  individual hair strands, candid mid-laugh expressions; never a
+  stiff posed grin or beauty-filter skin.
+- **Colour restraint** — true-to-life RAW grade. Oversaturation
+  language ("deeply saturated", "glowing skin", "soft focus") is
+  stripped from catalogue copy before it reaches a model, and the
+  negative prompt names oversaturated/HDR/twin-clone failure modes.
+- **Partner differentiation** — the AI partner is described as a
+  clearly different person with a different hairstyle, so the model
+  stops cloning the main identity onto them.
+- **Per-provider variants** — DreamO/PuLID-FLUX identity wording,
+  Qwen instruction-style edit wording, compact keyword prompt for the
+  SDXL batch tail, generic-couple prompt for concept mode. The prompt
+  viewer shows the exact frame prompt.
 - The Spaces run on Hugging Face ZeroGPU: anonymous quota is about
   **2 GPU-minutes/day per visitor**, resetting roughly 24 hours after
   first use. If a service refuses mid-set, the app moves to the next
@@ -147,7 +175,7 @@ tests/                     Vitest unit tests for everything in lib/
 
 ## Project status
 
-Early-stage and actively maintained. v0.6.0 upgrades the face engine
+Early-stage and actively maintained. v0.7.0 upgrades the prompt system for realism; v0.6.0 upgraded the face engine
 to DreamO (FLUX) with Qwen/PuLID fallbacks for realistic skin and
 stronger face matching — still 100% free, no keys/payment. See
 `CHANGELOG.md` and [`docs/ROADMAP.md`](docs/ROADMAP.md).

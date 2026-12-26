@@ -1,14 +1,39 @@
 import type { Outfit, Scene } from '../types';
 
 /**
- * Prompt construction for one photoshoot set (unit-tested).
+ * Prompt construction for one photoshoot set (unit-tested) — v0.7.0
+ * photographer-grade prompt system.
  *
- * Face-matched mode sends one prompt per frame with the uploaded photo
- * to a free identity/edit model (DreamO first; see lib/identity.ts).
- * Identity models preserve ONE identity — the largest/clearest face. Concept-only mode sends the same prompt to
- * a free text-to-image generator with no photo, so faces are generic
- * AI-generated people. Prompts therefore describe the couple generically
- * and never claim an uploaded identity the text model cannot see.
+ * Why the rewrite: the v0.6.0 DreamO output was photographic but still
+ * FLUX-smooth (airbrushed skin), oversaturated yellow, stiff posed
+ * smiles, four near-identical framings, and captions whose action
+ * (petal shower, turmeric dabbing) never actually happened in frame.
+ * The catalogue copy also pushed the wrong way ("deeply saturated",
+ * "soft focus", "glowing skin"). This system fixes that at the prompt
+ * layer, shared by every scene/outfit:
+ *
+ * 1. Shot plan per frame — close / medium / wide / intimate, different
+ *    lens, aperture, angle and composition, so a set reads like a real
+ *    photographer's contact sheet, not four copies of one portrait.
+ * 2. Physical action staging — the pose caption is turned into a
+ *    visible, doable beat (petals frozen mid-air, turmeric smear on a
+ *    cheek) with one simple, safe hand action.
+ * 3. Skin + expression realism — pores, natural shine, candid
+ *    mid-moment expression, never a stiff posed grin or beauty filter.
+ * 4. Colour restraint — true-to-life RAW grade; saturation/glow/soft-
+ *    focus language is sanitised out of catalogue copy before sending.
+ * 5. Partner differentiation — the AI-generated partner is described
+ *    as a clearly different person with a different hairstyle, so the
+ *    identity model stops cloning the main face's hair onto them.
+ * 6. Lighting direction derived from the scene (time, source, quality)
+ *    instead of a generic "cinematic lighting" wish.
+ *
+ * Per-provider tuning lives in lib/identity.ts (buildProviderPrompt):
+ * DreamO/PuLID-FLUX get this full natural-language prompt, Qwen gets
+ * instruction-style edit wording, SDXL/PhotoMaker batch get a compact
+ * keyword prompt, Pollinations concept gets the 'concept' variant
+ * (generic couple, no identity claim). The prompt viewer shows this
+ * frame prompt — the exact text the primary engine receives.
  */
 
 export interface PosePick {
@@ -53,38 +78,414 @@ export function stripMarkdown(text: string): string {
 }
 
 /**
- * Shared instruction block for a set: consistent colour tone, mood,
- * lighting, scene and outfit across all frames. Plain text, concise —
- * free generators work best with direct photographic description.
+ * Catalogue copy was written to sell a mood, not to brief a camera:
+ * "deeply saturated", "soft focus", "glowing skin" and friends are
+ * exactly what made frames look oversaturated and airbrushed. Strip
+ * that vocabulary before it reaches a model; the realism blocks below
+ * state what we actually want.
  */
-export function buildSetInstructions(scene: Scene, outfit: Outfit): string {
-  return [
-    'Photorealistic vertical 9:16 pre-wedding photograph of a happy young couple, ' +
-      'lively, sweet, romantic and candid, genuine joy and deep connection, ' +
-      'cinematic storytelling, professional top-tier pre-wedding photography, ' +
-      'faces clear and in focus, natural anatomy and hands.',
-    `Consistent colour tone, mood, filter and cinematic lighting across the set: ${stripMarkdown(scene.styleLock)}`,
-    `Scene: ${stripMarkdown(scene.scene)}`,
-    `Outfit, identical in every frame: ${stripMarkdown(outfit.description)}`,
-  ].join('\n');
+const OVERCOOKED: [RegExp, string][] = [
+  [/\bdeeply saturated\b/gi, 'natural'],
+  [/\bhighly saturated\b/gi, 'natural'],
+  [/\bsaturated colou?rs?\b/gi, 'true-to-life colour'],
+  [/\bvibrant\b/gi, 'true-to-life'],
+  [/\bsoft focus\b/gi, ''],
+  [/\bglowing skin( tones)?\b/gi, 'natural skin tones'],
+  [/\bglowing\b/gi, 'softly lit'],
+  [/\bhyper-?realistic\b/gi, 'photographic'],
+  [/\bultra-?realistic\b/gi, 'photographic'],
+  [/\bmagazine quality\b/gi, ''],
+  [/\beditorial magazine quality\b/gi, ''],
+  [/\bperfectly tailored\b/gi, 'well tailored'],
+  [/\bflawless\b/gi, 'natural'],
+  [/\badded cinematic filmy grain\b/gi, 'subtle fine film grain'],
+  [/\bcinematic filmy grain\b/gi, 'subtle fine film grain'],
+  [/\bfilmy grain\b/gi, 'fine film grain'],
+];
+
+export function restrainCatalogueCopy(text: string): string {
+  let out = stripMarkdown(text);
+  for (const [pattern, replacement] of OVERCOOKED) {
+    out = out.replace(pattern, replacement);
+  }
+  return out
+    .replace(/\s+([,.;])/g, '$1')
+    .replace(/,\s*,/g, ',')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-/** Full prompt for one frame: shared set instructions + this frame's pose. */
-export function buildFramePrompt(scene: Scene, outfit: Outfit, poseDescription: string): string {
-  return `${buildSetInstructions(scene, outfit)}\nPose: ${stripMarkdown(poseDescription)}`;
+/** Identity lock: front-loaded, because FLUX weights early tokens. */
+export const IDENTITY_LOCK =
+  'The main person is the exact person from the reference photo: same face, ' +
+  'hairstyle, skin tone and build, unchanged, not beautified.';
+
+/**
+ * The partner is AI-generated in identity mode; without an explicit
+ * different-person description the model clones the main identity's
+ * hair/face onto them (seen live: partner with the same fringe).
+ * Conditional wording keeps it correct whichever person is the main
+ * identity in the uploaded photo.
+ */
+export const PARTNER_DIFFERENTIATION =
+  'Their partner is a clearly different person, different face shape and ' +
+  'hairstyle, never a copy, twin or sibling: if the partner is the woman, ' +
+  'long dark wavy hair over one shoulder, soft natural makeup; if the man, ' +
+  'short neat dark hair, clean-shaven.';
+
+export const SKIN_AND_EXPRESSION =
+  'Real unretouched skin: visible pores, fine texture, natural shine, ' +
+  'individual hair strands, natural teeth, moist eyes with catchlights. ' +
+  'Candid mid-moment expressions, relaxed asymmetric smiles, eyes crinkling ' +
+  'with genuine laughter — never a stiff posed grin.';
+
+export const COLOUR_RESTRAINT =
+  'True-to-life RAW colour: restrained saturation, clean whites, gentle ' +
+  'contrast, highlights held, no HDR glow or orange-teal filter.';
+
+export const SAFE_HANDS =
+  'One simple hand action only, relaxed open hands, fingers naturally ' +
+  'together, no interlocked fingers, no hands covering faces.';
+
+export const WARDROBE_REALISM =
+  'Real fabric weave, soft folds and slight creases; small realistic jewellery.';
+
+export const FRONTAL_FACES =
+  'Both faces toward the camera, front-facing or gentle three-quarter, ' +
+  'never in profile, both in sharp focus.';
+
+export interface FramePlan {
+  shot: string;
+  lens: string;
+  aperture: string;
+  composition: string;
 }
 
 /**
- * One prompt for a whole face-matched set, used only by the last-resort
- * batch providers (PuLID-SDXL / PhotoMaker return up to 4 samples from a
- * single call), so it asks for varied candid poses across variations.
+ * One photographer's shot list for a four-frame set. Systematic
+ * variation of scale/lens/angle/composition is what stops the set
+ * reading as four copies of the same portrait.
+ */
+export const FRAME_PLANS: FramePlan[] = [
+  {
+    shot: 'chest-up close portrait',
+    lens: '85mm',
+    aperture: 'f/2.0',
+    composition:
+      'eye-level camera, faces large in the upper third of the frame, ' +
+      'background melted into soft bokeh',
+  },
+  {
+    shot: 'waist-up medium shot',
+    lens: '50mm',
+    aperture: 'f/2.8',
+    composition:
+      'eye-level camera with breathing room around the couple so the ' +
+      'action and props read clearly',
+  },
+  {
+    shot: 'three-quarter-length wide environmental shot',
+    lens: '35mm',
+    aperture: 'f/4',
+    composition:
+      'slightly low camera angle, couple placed in the lower half with the ' +
+      'location telling the story around them, faces still clear and in focus',
+  },
+  {
+    shot: 'medium-close intimate shot',
+    lens: '70mm',
+    aperture: 'f/2.2',
+    composition:
+      'couple off-centre on a rule-of-thirds line, a soft out-of-focus ' +
+      'foreground element at one edge of the frame for depth',
+  },
+];
+
+export function framePlan(frameIndex: number): FramePlan {
+  const n = FRAME_PLANS.length;
+  return FRAME_PLANS[((Math.floor(frameIndex) % n) + n) % n];
+}
+
+/**
+ * Turn a pose caption into a physical, visible beat. Models ignore
+ * mood words ("joyful moment") but render concrete staging ("petals
+ * frozen mid-air"). Each rule names what is seen, where hands are,
+ * and keeps the action simple enough for correct anatomy.
+ */
+const ACTION_STAGING: [RegExp, string][] = [
+  [
+    /dabbing turmeric|turmeric paste/i,
+    'one partner\u2019s fingertips, coated in golden turmeric paste, gently ' +
+      'touch the other\u2019s cheek leaving a visible smear of paste; a small ' +
+      'brass bowl of turmeric paste held low in the free hand; both mid-laugh',
+  ],
+  [
+    /showering.*petals|petals.*shower|fallen petals/i,
+    'loose petals frozen mid-air above and around them, petals falling ' +
+      'through the frame, a few petals resting in their hair and on their ' +
+      'shoulders, hands raised open after tossing the petals',
+  ],
+  [
+    /henna palms|hennaed hands.*camera|palms toward/i,
+    'both hennaed palms held up toward the camera with fingers together, ' +
+      'intricate henna patterns visible, faces smiling just behind the hands',
+  ],
+  [
+    /applying.*henna|henna motif/i,
+    'one partner carefully drawing a small henna motif on the other\u2019s ' +
+      'open palm with a henna cone, both looking up mid-laugh',
+  ],
+  [
+    /twirl|spinning|dancing|mid-dance|dance/i,
+    'caught mid-dance: skirt or dupatta fabric swinging with the turn, ' +
+      'slight motion in the fabric only, faces sharp and laughing',
+  ],
+  [
+    /dip/i,
+    'a gentle supported dip, one arm securely around the partner\u2019s back, ' +
+      'both laughing, faces turned to the camera',
+  ],
+  [
+    /lift/i,
+    'a playful lift with secure hands at the waist, dress fabric flowing, ' +
+      'both laughing, faces clear',
+  ],
+  [
+    /walking|walk|stroll|chase|running|run/i,
+    'caught mid-stride walking toward the camera, one foot forward, ' +
+      'clothes moving naturally, glancing at each other then back to the lens',
+  ],
+  [
+    /sitting|seated|sit /i,
+    'seated naturally side by side, knees angled toward each other, hands ' +
+      'resting relaxed in laps or joined low between them',
+  ],
+  [
+    /forehead kiss|foreheads.*touch|forehead touch/i,
+    'foreheads gently touching, eyes open and smiling toward the camera, ' +
+      'faces in three-quarter view so both remain clearly visible',
+  ],
+  [
+    /kiss/i,
+    'a tender kiss on the cheek, the other partner smiling at the camera, ' +
+      'both faces clearly visible',
+  ],
+  [
+    /back hug|hug|embrace/i,
+    'a warm embrace with arms around shoulders and waist, cheeks close, ' +
+      'both faces turned to the camera',
+  ],
+  [
+    /whisper|secret|private joke/i,
+    'heads close together sharing a joke, both breaking into genuine ' +
+      'laughter, faces turned toward the camera',
+  ],
+  [
+    /sparkler/i,
+    'sparklers held low and away from faces, bright spark trails in the ' +
+      'air, warm sparkler light modelling their faces',
+  ],
+  [
+    /snowball|snow/i,
+    'loose snow kicked up around their feet, snowflakes in the air, ' +
+      'flushed cheeks from the cold, both laughing',
+  ],
+  [
+    /splash|shallow water/i,
+    'bare feet in shallow water, small splashes frozen around their ' +
+      'ankles, wet hems, both laughing',
+  ],
+  [
+    /umbrella|rain/i,
+    'fine rain visible in the light, wet cobblestones reflecting softly, ' +
+      'one umbrella held above them both, faces dry and clear',
+  ],
+  [
+    /toast|glass of wine|drink|thermos/i,
+    'glasses raised in a small toast at chest height, steam or bubbles ' +
+      'visible, both smiling at the camera',
+  ],
+  [
+    /blanket/i,
+    'a shared blanket wrapped around both shoulders, hands holding its ' +
+      'edges low, cosy and close',
+  ],
+  [
+    /holding hands|hand in hand|hand-in-hand|joined hands/i,
+    'hands joined in one simple clasp held low between them, arms relaxed',
+  ],
+];
+
+export const GENERIC_STAGING =
+  'caught mid-interaction rather than posed still, weight shifted ' +
+  'naturally, genuine connection between them';
+
+export function stageAction(poseDescription: string): string {
+  for (const [pattern, staging] of ACTION_STAGING) {
+    if (pattern.test(poseDescription)) return staging;
+  }
+  return GENERIC_STAGING;
+}
+
+/**
+ * Lighting direction from the scene's time/place cues — direction,
+ * source and quality, the way a photographer would brief it. Faces
+ * always stay exposed; that is the identity model's lifeline.
+ */
+export function lightingFor(scene: Scene): string {
+  const text = `${scene.description} ${scene.scene}`.toLowerCase();
+  if (/night|pitch dark|sparkler|fire|noir|bar\b/.test(text)) {
+    return (
+      'Lit by the warm practical light in the scene with a soft fill on ' +
+      'their faces, deep shadows behind them but faces fully exposed and sharp.'
+    );
+  }
+  if (/snow/.test(text)) {
+    return (
+      'Bright daylight reflected off snow, exposure held for their faces ' +
+      'so skin keeps detail and the snow is bright but not blown out.'
+    );
+  }
+  if (/twilight|dusk|blue hour|sunset|golden hour/.test(text)) {
+    return (
+      'Low warm sun raking in from camera-left, long soft shadows, skin ' +
+      'tones kept natural against the evening sky, faces gently filled so ' +
+      'no face falls into shadow.'
+    );
+  }
+  if (/dawn|misty|morning|sunrise|haze/.test(text)) {
+    return (
+      'Soft diffused early-morning light from the side, gentle haze in the ' +
+      'background, low contrast, faces evenly and softly exposed.'
+    );
+  }
+  if (/loft|window|indoor|studio|museum|hall|architectural space/.test(text)) {
+    return (
+      'Large soft window light falling from camera-left, gentle shadow ' +
+      'falloff across the room, faces modelled by the window light with ' +
+      'no harsh overhead shadows.'
+    );
+  }
+  if (/rain|overcast|moody/.test(text)) {
+    return (
+      'Soft overcast daylight, even and shadowless on faces, subtle wet ' +
+      'reflections in the ground, muted true-to-life tones.'
+    );
+  }
+  return (
+    'Soft directional daylight from upper camera-left, couple in open ' +
+    'shade, no harsh midday shadows on faces, background a stop darker ' +
+    'so the couple separates from it.'
+  );
+}
+
+/** Remove shot-size words from a pose so the frame plan owns framing. */
+export function cleanPoseForPrompt(poseDescription: string): string {
+  return restrainCatalogueCopy(poseDescription)
+    .replace(/\b(close-up portrait|close-up|close portrait|wide shot|full-length shot)\b[:,]?\s*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export type PromptVariant = 'identity' | 'concept';
+
+/**
+ * Full photographer-grade prompt for one frame. `frameIndex` selects
+ * the shot plan; `variant` is 'identity' (face-matched engines: lock
+ * the main person, differentiate the partner) or 'concept'
+ * (Pollinations text-to-image: generic couple, no identity claim).
+ */
+export function buildFramePrompt(
+  scene: Scene,
+  outfit: Outfit,
+  poseDescription: string,
+  frameIndex = 0,
+  variant: PromptVariant = 'identity',
+): string {
+  const plan = framePlan(frameIndex);
+  const staging = stageAction(poseDescription);
+  // A matched staging already says the action physically; repeating the
+  // caption only wastes the model's token budget. Unmatched poses keep
+  // their caption text plus the generic candid staging.
+  const action =
+    staging === GENERIC_STAGING
+      ? `${cleanPoseForPrompt(poseDescription)} — ${staging}`
+      : staging;
+  const outfitText = restrainCatalogueCopy(outfit.description)
+    .split('. ')
+    .slice(0, 2)
+    .join('. ')
+    .split(/\s+/)
+    .slice(0, 38)
+    .join(' ')
+    .replace(/[,;:]?$/, '.');
+  const sceneText = restrainCatalogueCopy(scene.scene)
+    .split(/\s+/)
+    .slice(0, 32)
+    .join(' ')
+    .replace(/[,;:]?$/, '.');
+  const gradeText = restrainCatalogueCopy(scene.styleLock)
+    .split(/\s+/)
+    .slice(0, 14)
+    .join(' ');
+  const subject =
+    variant === 'identity'
+      ? `A real vertical 9:16 pre-wedding photograph of a couple. ${IDENTITY_LOCK} ${PARTNER_DIFFERENTIATION}`
+      : 'A real vertical 9:16 pre-wedding photograph of a young couple, two ' +
+        `clearly different people. ${PARTNER_DIFFERENTIATION}`;
+  return [
+    `${subject} ${FRONTAL_FACES}`,
+    `Shot plan: ${plan.shot} on a full-frame camera, ${plan.lens} lens at ` +
+      `${plan.aperture}, ${plan.composition}.`,
+    `Action: ${action}. ${SAFE_HANDS}`,
+    `Location: ${sceneText} ${lightingFor(scene)}`,
+    `Wardrobe, identical across the set: ${outfitText} ${WARDROBE_REALISM}`,
+    `Grade and mood: ${gradeText}. ${COLOUR_RESTRAINT}`,
+    SKIN_AND_EXPRESSION,
+  ].join('\n');
+}
+
+/**
+ * Shared set summary for the concept brief (not sent to a model as-is):
+ * the locked scene/outfit/grade plus how frames vary.
+ */
+export function buildSetInstructions(scene: Scene, outfit: Outfit): string {
+  return [
+    'Photorealistic vertical 9:16 pre-wedding photographs of a couple, ' +
+      'candid mid-moment expressions, real unretouched skin, true-to-life colour.',
+    `Consistent colour tone, mood and lighting across the set: ${restrainCatalogueCopy(scene.styleLock)}`,
+    `Scene: ${restrainCatalogueCopy(scene.scene)}`,
+    `Outfit, identical in every frame: ${restrainCatalogueCopy(outfit.description)}`,
+    'Frames vary like a photographer\u2019s shot list: 85mm close portrait, ' +
+      '50mm medium action shot, 35mm wide environmental shot, 70mm intimate ' +
+      'off-centre shot. Faces front-facing, never in profile.',
+  ].join('\n');
+}
+
+/**
+ * Compact keyword prompt for the last-resort SDXL batch providers
+ * (PuLID-SDXL / PhotoMaker): CLIP-style encoders read short dense
+ * phrases, not paragraphs, so this trades prose for signal density
+ * while keeping identity, partner differentiation and realism terms.
  */
 export function buildIdentitySetPrompt(scene: Scene, outfit: Outfit, poses: PosePick[]): string {
-  const poseList = poses.map((pose) => stripMarkdown(pose.description)).join('; ');
+  const poseTitles = poses
+    .map((pose) => pose.title.toLowerCase().split(/\s+/).slice(0, 6).join(' '))
+    .join(', ');
+  const sceneLine = restrainCatalogueCopy(scene.scene).split('.')[0].split(/\s+/).slice(0, 20).join(' ');
+  const outfitLine = restrainCatalogueCopy(outfit.description)
+    .replace(/^[^:]+:\s*/, '')
+    .split('.')[0]
+    .split(/\s+/)
+    .slice(0, 26)
+    .join(' ');
   return (
-    `${buildSetInstructions(scene, outfit)}\n` +
-    'The main person keeps the exact face identity from the reference photo. ' +
-    `Varied candid poses across the variations, such as: ${poseList}.`
+    'photorealistic pre-wedding photograph, exact face identity of the main ' +
+    'person, partner a different person, different hairstyle, faces ' +
+    `front-facing, candid laughter, ${sceneLine.toLowerCase()}, ` +
+    `${outfitLine.toLowerCase()}, ` +
+    `varied poses: ${poseTitles}, natural skin texture with visible pores, ` +
+    'unretouched skin, true-to-life colour, 85mm lens, sharp focus'
   );
 }
 

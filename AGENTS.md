@@ -32,8 +32,12 @@ Always run typecheck, tests and build before proposing a change as done.
   the Qwen edit step can keep both faces, best-effort. Never claim both
   couple faces are matched as a guarantee. Concept frames must stay
   labelled "faces not matched"; preview cards stay labelled PREVIEW.
-- Per-frame prompts keep faces frontal/three-quarter (never profile)
-  with the photorealism block + anti-waxy negative in `lib/identity.ts`.
+- Per-frame prompts keep faces frontal/three-quarter (never profile).
+  Prompt craft lives in `lib/prompt.ts` (shot-plan variation, physical
+  action staging, skin/colour realism, partner differentiation,
+  catalogue-copy restraint) with per-provider variants + expanded
+  negatives in `lib/identity.ts`. Never reintroduce oversaturation /
+  soft-focus / glowing-skin language into prompts or catalogue copy.
   DreamO's preprocessing face-crop gallery must never be shown as a frame.
 - The photo is uploaded only in face-matched mode, only after the
   consent checkbox, only to the identity Space. Concept/preview modes

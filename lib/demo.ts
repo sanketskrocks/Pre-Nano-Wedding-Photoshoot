@@ -104,7 +104,7 @@ export function createPreviewImages(
     title: `${i + 1}. ${pose.title}`,
     // Carry the real prompt so prompt transparency and the concept brief
     // work identically in preview mode.
-    prompt: buildFramePrompt(scene, outfit, pose.description),
+    prompt: buildFramePrompt(scene, outfit, pose.description, i, 'identity'),
     status: 'success' as const,
   }));
 }

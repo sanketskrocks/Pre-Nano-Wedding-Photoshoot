@@ -3,8 +3,12 @@ import {
   IDENTITY_PROVIDERS,
   IdentityGenerationError,
   buildDreamOData,
+  ANTI_WAXY_NEGATIVE_PROMPT,
+  IDENTITY_NEGATIVE_PROMPT,
   buildEditFramePrompt,
   buildIdentityFramePrompt,
+  buildProviderPrompt,
+  buildPuLIDFluxFramePrompt,
   buildPhotoMakerData,
   buildProviderData,
   buildPuLIDData,
@@ -63,6 +67,10 @@ describe('payload builders (verified /gradio_api/info schemas)', () => {
     expect(data[9]).toBe(16); // steps
     expect(data[10]).toBe(4.5); // guidance
     expect(String(data[14])).toContain('waxy skin'); // anti-waxy negative
+    expect(String(data[14])).toContain('oversaturated');
+    expect(String(data[14])).toContain('identical twins');
+    expect(String(data[14])).toContain('same hairstyle on both people');
+    expect(String(data[14])).toContain('stiff posed smile');
   });
 
   it('builds Qwen edit data: gallery input, 4 steps, no prompt rewrite', () => {
@@ -129,13 +137,54 @@ describe('prompt engineering', () => {
     expect(prompt).toContain('look directly at the camera');
     expect(prompt).toContain('never in profile');
     expect(prompt).toContain('natural skin texture');
+    expect(prompt).toContain('exact face');
   });
 
-  it('edit prompt keeps BOTH faces identical', () => {
+  it('does not duplicate the realism block on full frame prompts', () => {
+    const full = 'A frame with visible pores and fine texture.';
+    const prompt = buildIdentityFramePrompt(full);
+    expect(prompt.match(/visible pores/g)).toHaveLength(1);
+  });
+
+  it('PuLID-FLUX variant repeats the lock and bans partner cloning', () => {
+    const prompt = buildPuLIDFluxFramePrompt('Haldi scene.');
+    expect(prompt).toContain('Strong identity preservation');
+    expect(prompt).toContain('Do not transfer the main');
+    expect(prompt).toContain('never in profile');
+  });
+
+  it('edit prompt is instruction-style and keeps BOTH faces identical', () => {
     const prompt = buildEditFramePrompt('Palace scene.');
+    expect(prompt).toContain('Edit this photo');
     expect(prompt).toContain('Keep both people exactly the same');
     expect(prompt).toContain('identical faces');
+    expect(prompt).toContain('do not swap their identities');
     expect(prompt).toContain('Palace scene.');
+  });
+
+  it('buildProviderPrompt tunes wording per provider', () => {
+    expect(buildProviderPrompt(provider('dreamo'), 'Base.')).toContain('Identity first');
+    expect(buildProviderPrompt(provider('qwen2511'), 'Base.')).toContain('Edit this photo');
+    expect(buildProviderPrompt(provider('pulid-flux'), 'Base.')).toContain(
+      'Strong identity preservation',
+    );
+    expect(buildProviderPrompt(provider('pulid'), 'compact set')).toBe('compact set');
+    expect(buildProviderPrompt(provider('photomaker'), 'compact set')).toBe(
+      'a person img, compact set',
+    );
+  });
+
+  it('negatives name the judged failure modes', () => {
+    for (const negative of [ANTI_WAXY_NEGATIVE_PROMPT, IDENTITY_NEGATIVE_PROMPT]) {
+      expect(negative).toContain('plastic skin');
+      expect(negative).toContain('oversaturated');
+      expect(negative).toContain('HDR glow');
+      expect(negative).toContain('identical twins');
+      expect(negative).toContain('same hairstyle on both people');
+      expect(negative).toContain('stiff posed smile');
+      expect(negative).toContain('studio backdrop');
+      expect(negative).toContain('fused fingers');
+    }
   });
 });
 

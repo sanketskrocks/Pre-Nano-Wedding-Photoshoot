@@ -3,6 +3,38 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.7.0] - 2026-12-26
+
+### Changed
+
+- **Photographer-grade prompt system for maximum realism.** The v0.6.0
+  DreamO frames were photographic but still smooth-skinned,
+  oversaturated, stiffly posed, identically framed, and missing their
+  captioned action. Every frame prompt now carries: a shot plan that
+  varies across the set (85mm close portrait, 50mm medium action,
+  35mm wide environmental, 70mm intimate off-centre), physical action
+  staging (turmeric smear on a cheek, petals frozen mid-air), one
+  simple safe hand action, lighting direction derived from the scene,
+  fabric/jewellery realism, unretouched skin (visible pores, natural
+  shine, candid mid-moment expressions instead of stiff grins) and a
+  restrained true-to-life colour grade.
+- Catalogue copy is sanitised before sending: "deeply saturated",
+  "soft focus", "glowing skin" and similar mood-speak no longer reach
+  the model. Haldi/Mehndi/Sangeet scene and outfit copy enriched with
+  softer palette and real fabric detail.
+- The AI-generated partner is now explicitly a different person with
+  a different hairstyle, so identity models stop cloning the main
+  face's hair onto them.
+- Per-provider prompt variants: DreamO and PuLID-FLUX get tuned
+  identity wording, Qwen gets instruction-style edit wording (keep
+  both faces, change scene/wardrobe/pose), SDXL/PhotoMaker batch get
+  a compact keyword prompt, Pollinations concept gets a generic-couple
+  variant with no identity claim. Negative prompts expanded
+  (oversaturated, HDR glow, identical twins, same hairstyle, stiff
+  posed smile, studio backdrop, fused fingers).
+- Prompt viewer/copy still shows the exact frame prompt the primary
+  engine receives.
+
 ## [0.6.0] - 2026-12-26
 
 ### Changed

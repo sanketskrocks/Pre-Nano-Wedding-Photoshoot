@@ -27,7 +27,7 @@ export const sceneOptions = {
         scene: 'Intimate close-up portrait session against a clean, architectural backdrop. Focus is entirely on facial expression and high-contrast composition.',
         styleLock: 'High-Contrast Black and White Film Grain, deep shadows, cinematic profile lighting, dramatic, artistic focus on texture and emotion, **sharp clarity on faces, soft diffused lighting for skin, emphasis on strong lines and subtle curves, added cinematic filmy grain**.',
         description: 'High-Contrast B&W: Minimalist Studio',
-        poseFocus: ['close-up emotional embrace, eyes closed, high texture in clothing', 'looking away with serious, soft profile lighting, powerful gaze', 'candid laughter, capturing facial detail and emotion, a raw moment', 'a dramatic, high-contrast kiss on the forehead, focus on intricate hand details'],
+        poseFocus: ['close-up emotional embrace, faces turned to the camera, high texture in clothing', 'serious soft expressions in three-quarter view, sculpted side lighting, powerful gaze to the lens', 'candid laughter, capturing facial detail and emotion, a raw moment', 'a tender kiss on the forehead, both faces visible in three-quarter view'],
     },
     'mistyMornLake': {
         scene: 'A soft, intimate moment by a misty lake at dawn, diffused morning light, emphasizing calm and serenity.',
@@ -37,13 +37,13 @@ export const sceneOptions = {
     },
     'mountainSunset': {
         scene: 'Standing on a gentle mountain slope at sunset, dramatic golden light on soft grass, epic, wide scenic view, sense of scale.',
-        styleLock: 'Intense Golden Hour Warmth, deeply saturated colors, cinematic wide shot, rich bokeh, **added cinematic filmy grain, epic scale, vibrant sunset hues, soft focus**.',
+        styleLock: 'Golden Hour Warmth, natural true-to-life colour, cinematic wide shot, rich bokeh, **added cinematic filmy grain, epic scale, vibrant sunset hues, soft focus**.',
         description: 'Mountain Slope Sunset: Epic View & Golden Light',
         poseFocus: ['man twirls the woman gently, her dress flowing, both laughing towards the camera', 'sitting on a blanket, wrapped in an embrace, sharing a joyful look with each other', 'a gentle back hug at the edge of the viewpoint, looking over the shoulder towards the camera', 'man dipping woman gently, capturing a moment of candid laughter'],
     },
     'goldenFieldModern': {
         scene: 'A candid moment running through a vast golden wheat field at low sun angle, capturing motion and warm glow, hyper-realistic soft focus.',
-        styleLock: 'Natural Golden Hour Warmth, deeply saturated golden light, soft glow, subtle motion blur, vintage film look, **added cinematic filmy grain, sun-kissed effect, authentic textures, soft focus**.',
+        styleLock: 'Natural Golden Hour Warmth, warm directional light, subtle motion blur, vintage film look, **added cinematic filmy grain, sun-kissed effect, authentic textures, soft focus**.',
         description: 'Golden Hour Candid: Wheat Field Picnic',
         poseFocus: ['sitting together in the tall grass, a close-up portrait, faces turned towards the camera', 'twirling/dancing naturally with motion blur, but faces are clear and joyful', 'a quiet moment, embracing in the field, faces close', 'candidly walking through the field, sharing a laugh, looking at each other'],
     },
@@ -69,7 +69,7 @@ export const sceneOptions = {
         scene: 'Kissing passionately beneath the cherry blossoms in Kyoto, soft pastel colors, spring lighting, ethereal and dreamy.',
         styleLock: 'Ethereal and Dreamy, **soft pink and white pastel tones**, diffused lighting, romantic glow, **added cinematic filmy grain, magical atmosphere, falling petals, soft focus**.',
         description: 'Ethereal Kyoto Cherry Blossoms',
-        poseFocus: ['a candid moment, playfully showering each other with fallen petals, laughing at the camera', 'a cinematic close-up kiss beneath a branch full of blossoms', 'walking hand-in-hand with blurred foreground petals, faces clear and smiling', 'standing beneath the blossoms, faces turned to the camera with soft, joyful smiles'],
+        poseFocus: ['showering each other with cherry-blossom petals tossed into the air, petals falling around them, laughing at the camera', 'a cinematic close-up kiss beneath a branch full of blossoms', 'walking hand-in-hand with blurred foreground petals, faces clear and smiling', 'standing beneath the blossoms, faces turned to the camera with soft, joyful smiles'],
     },
     'urbanLoftMinimal': {
         scene: 'Candid moments inside a high-end, bright urban loft with massive windows, focusing on minimalist furniture and natural light filtering through sheer curtains.',
@@ -115,9 +115,9 @@ export const sceneOptions = {
     },
     'haldiMorning': {
         scene: 'A joyful Haldi morning in a sunlit courtyard: brass bowls of turmeric paste, marigold garlands overhead, yellow drapes and soft morning light, gentle colour and laughter in the air.',
-        styleLock: 'Bright Haldi Morning, warm turmeric yellow and marigold orange palette, soft diffused daylight, candid documentary energy, **added cinematic filmy grain, glowing skin tones, shallow depth of field, faces sharp and joyful**.',
+        styleLock: 'Bright Haldi Morning, warm turmeric yellow and marigold orange palette, soft diffused daylight, candid documentary energy, **subtle fine film grain, natural skin tones, shallow depth of field, faces sharp and joyful**.',
         description: 'Haldi Morning: Turmeric, Marigolds & Laughter',
-        poseFocus: ['playfully dabbing turmeric paste on each other\'s cheeks, laughing toward the camera, faces clear', 'sitting side by side on a low decorated seat, holding hands, marigold garlands framing them, smiling at the camera', 'a candid moment showering each other with marigold petals, joyful expressions toward the lens', 'close-up portrait with turmeric-kissed cheeks, foreheads gently touching, eyes open and smiling'],
+        poseFocus: ['playfully dabbing turmeric paste on each other\'s cheeks with fingertips, brass bowl of paste in hand, laughing toward the camera, faces clear', 'sitting side by side on a low decorated seat, holding hands, marigold garlands framing them, smiling at the camera', 'showering each other with marigold petals tossed into the air, petals falling around them, joyful expressions toward the lens', 'close-up portrait with turmeric paste smears on both cheeks, foreheads gently touching, eyes open and smiling'],
     },
     'mehndiGarden': {
         scene: 'A Mehndi afternoon in a garden courtyard: colourful drapes and cushions, henna cones and small brass bowls on a low table, dappled shade and festive green-and-pink decor.',
@@ -220,14 +220,14 @@ export const outfitOptions = {
     },
     'haldiYellow': {
         name: 'Haldi Yellow',
-        description: 'Haldi Yellow: Woman in a **bright turmeric-yellow lehenga or saree with marigold flower jewellery** and fresh, minimal makeup. Man in a **yellow kurta with ivory pyjama** and a marigold garland. Sunlit, joyful, traditional Haldi styling.',
+        description: 'Haldi Yellow: Woman in a **soft marigold-yellow cotton-silk lehenga with a flowing dupatta and fresh marigold flower jewellery**, minimal natural makeup. Man in a **mustard-yellow cotton kurta with ivory pyjama** and a marigold garland. Natural fabrics with real drape and creases, joyful traditional Haldi styling.',
     },
     'mehndiGreenPink': {
         name: 'Mehndi Green & Pink',
-        description: 'Mehndi Green and Pink: Woman in a **rani-pink and leaf-green lehenga with mirror-work dupatta**, hennaed hands and floral jewellery. Man in a **deep green kurta with embroidered Nehru jacket** and cream churidar. Festive Mehndi styling.',
+        description: 'Mehndi Green and Pink: Woman in a **rani-pink and leaf-green lehenga with mirror-work dupatta**, hennaed hands and floral jewellery. Man in a **deep green cotton kurta with embroidered Nehru jacket** and cream churidar. Real fabric drape and mirror-work catching soft daylight, festive Mehndi styling.',
     },
     'sangeetSequin': {
         name: 'Sangeet Sequin Glam',
-        description: 'Sangeet Sequin Glam: Woman in a **sequinned cocktail saree or shimmering lehenga** made for dancing, statement earrings, hair in soft waves. Man in a **midnight-blue or black bandhgala with subtle sequin detailing** and slim trousers. Dance-floor ready evening glamour.',
+        description: 'Sangeet Sequin Glam: Woman in a **sequinned cocktail saree or shimmering lehenga** made for dancing, statement earrings, hair in soft waves. Man in a **midnight-blue or black bandhgala with subtle sequin detailing** and slim trousers. Sequins catching warm stage light in small realistic glints, dance-floor ready evening glamour.',
     },
 };

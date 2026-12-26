@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FRAME_PLANS,
   buildFramePrompt,
   buildIdentitySetPrompt,
   buildPhotoMakerPrompt,
   buildSetInstructions,
+  cleanPoseForPrompt,
+  framePlan,
+  lightingFor,
   pickPoses,
   poseTitle,
+  restrainCatalogueCopy,
+  stageAction,
   stripMarkdown,
 } from '../lib/prompt';
 import { outfitOptions, sceneOptions } from '../constants';
@@ -52,39 +58,136 @@ describe('poseTitle', () => {
 });
 
 describe('prompt building', () => {
-  it('locks style, scene and outfit into the shared instructions', () => {
+  it('locks scene and outfit into the shared set summary, restrained', () => {
     const instructions = buildSetInstructions(scene, outfit);
-    expect(instructions).toContain(stripMarkdown(scene.styleLock));
-    expect(instructions).toContain(stripMarkdown(scene.scene));
-    expect(instructions).toContain(stripMarkdown(outfit.description));
+    expect(instructions).toContain(restrainCatalogueCopy(scene.scene));
+    expect(instructions).toContain(restrainCatalogueCopy(outfit.description));
     expect(instructions).toContain('Consistent colour tone');
     expect(instructions).not.toContain('**');
+    expect(instructions).not.toMatch(/deeply saturated|soft focus|glowing skin/i);
   });
 
-  it('appends the pose and 9:16 mandate to each frame prompt', () => {
-    const prompt = buildFramePrompt(scene, outfit, scene.poseFocus[0]);
-    expect(prompt).toContain(stripMarkdown(scene.poseFocus[0]));
-    expect(prompt).toContain('Photorealistic vertical 9:16');
-    expect(prompt.startsWith(buildSetInstructions(scene, outfit))).toBe(true);
+  it('builds a photographer-grade frame prompt: identity, camera, action, skin, colour', () => {
+    const prompt = buildFramePrompt(scene, outfit, scene.poseFocus[0], 0, 'identity');
+    expect(prompt).toContain('exact person from the reference photo');
+    expect(prompt).toContain('85mm');
+    expect(prompt).toContain('f/2.0');
+    expect(prompt).toContain('chest-up close portrait');
+    expect(prompt).toContain('visible pores');
+    expect(prompt).toContain('restrained');
+    expect(prompt).toContain('never in profile');
+    expect(prompt).toContain('vertical 9:16');
+    expect(prompt).not.toContain('**');
   });
 
-  it('keeps shared instructions identical across frames of a set', () => {
-    const prompts = pickPoses(scene, 4, seededRandom([0.1, 0.4, 0.7, 0.9])).map((pose) =>
-      buildFramePrompt(scene, outfit, pose.description),
+  it('concept variant makes no identity claim', () => {
+    const prompt = buildFramePrompt(scene, outfit, scene.poseFocus[0], 0, 'concept');
+    expect(prompt).not.toContain('reference photo');
+    expect(prompt).toContain('two clearly different people');
+  });
+
+  it('varies shot scale, lens and composition across the four frames', () => {
+    const prompts = [0, 1, 2, 3].map((i) =>
+      buildFramePrompt(scene, outfit, scene.poseFocus[i], i, 'identity'),
     );
-    const shared = buildSetInstructions(scene, outfit);
-    for (const prompt of prompts) {
-      expect(prompt.startsWith(shared)).toBe(true);
+    expect(new Set(FRAME_PLANS.map((f) => f.lens)).size).toBe(4);
+    expect(prompts[0]).toContain('85mm');
+    expect(prompts[1]).toContain('50mm');
+    expect(prompts[2]).toContain('35mm');
+    expect(prompts[2]).toContain('wide environmental');
+    expect(prompts[3]).toContain('70mm');
+    expect(prompts[3]).toContain('rule-of-thirds');
+    expect(new Set(prompts).size).toBe(4);
+    expect(framePlan(4)).toEqual(FRAME_PLANS[0]);
+    expect(framePlan(-1)).toEqual(FRAME_PLANS[3]);
+  });
+
+  it('differentiates the partner so the identity is not cloned', () => {
+    const prompt = buildFramePrompt(sceneOptions.haldiMorning, outfitOptions.haldiYellow,
+      sceneOptions.haldiMorning.poseFocus[0], 0, 'identity');
+    expect(prompt).toContain('clearly different person');
+    expect(prompt).toContain('different face shape and hairstyle');
+    expect(prompt).toContain('never a copy, twin or sibling');
+    expect(prompt).toContain('long dark wavy hair');
+    expect(prompt).toContain('short neat dark hair');
+  });
+
+  it('stages caption actions physically (turmeric dab, petal shower)', () => {
+    const haldi = sceneOptions.haldiMorning;
+    const dab = buildFramePrompt(haldi, outfitOptions.haldiYellow, haldi.poseFocus[0], 1);
+    expect(dab).toContain('visible smear of paste');
+    expect(dab).toContain('brass bowl of turmeric paste');
+    const petals = buildFramePrompt(haldi, outfitOptions.haldiYellow, haldi.poseFocus[2], 1);
+    expect(petals).toContain('petals frozen mid-air');
+    expect(petals).toContain('resting in their hair');
+    expect(stageAction('walking hand in hand')).toContain('mid-stride');
+    expect(stageAction('standing together')).toContain('mid-interaction');
+  });
+
+  it('keeps hands simple and safe in every frame', () => {
+    for (let i = 0; i < 4; i += 1) {
+      const prompt = buildFramePrompt(scene, outfit, scene.poseFocus[i], i);
+      expect(prompt).toContain('One simple hand action only');
+      expect(prompt).toContain('no interlocked fingers');
     }
+  });
+
+  it('sanitises oversaturation/glow/soft-focus catalogue language', () => {
+    const cleaned = restrainCatalogueCopy(
+      'Deeply saturated colors, soft focus, glowing skin tones, vibrant HDR, ultra-realistic, added cinematic filmy grain',
+    );
+    expect(cleaned).not.toMatch(/deeply saturated|soft focus|glowing|vibrant|ultra-realistic/i);
+    expect(cleaned).toContain('subtle fine film grain');
+    for (const s of Object.values(sceneOptions)) {
+      for (let i = 0; i < 4; i += 1) {
+        const prompt = buildFramePrompt(s, outfit, s.poseFocus[i % s.poseFocus.length], i);
+        expect(prompt).not.toMatch(/deeply saturated|glowing skin/i);
+        expect(prompt).toContain('visible pores');
+      }
+    }
+  });
+
+  it('derives lighting direction from the scene', () => {
+    expect(lightingFor(sceneOptions.haldiMorning)).toContain('early-morning light');
+    expect(lightingFor(sceneOptions.nightSparklesFlash)).toContain('practical light');
+    expect(lightingFor(sceneOptions.mountainSunset)).toContain('Low warm sun');
+    expect(lightingFor(sceneOptions.urbanLoftMinimal)).toContain('window light');
+    expect(lightingFor(sceneOptions.luxurySnow)).toContain('reflected off snow');
+  });
+
+  it('stays inside the FLUX token budget for every scene/outfit/frame', () => {
+    for (const s of Object.values(sceneOptions)) {
+      for (const o of Object.values(outfitOptions)) {
+        for (let i = 0; i < 4; i += 1) {
+          const prompt = buildFramePrompt(s, o, s.poseFocus[i % s.poseFocus.length], i);
+          expect(prompt.split(/\s+/).length).toBeLessThan(360);
+        }
+      }
+    }
+  });
+
+  it('frame plan owns framing: pose shot-size words are stripped', () => {
+    expect(cleanPoseForPrompt('close-up portrait with turmeric cheeks')).not.toContain('close-up');
+    const prompt = buildFramePrompt(sceneOptions.haldiMorning, outfitOptions.haldiYellow,
+      sceneOptions.haldiMorning.poseFocus[3], 2);
+    expect(prompt).toContain('wide environmental shot');
+    expect(prompt).not.toContain('close-up portrait');
   });
 });
 
 describe('identity prompts', () => {
-  it('asks for exact main-face identity and varied poses in one set prompt', () => {
+  it('compact SDXL set prompt keeps identity, partner split and realism terms', () => {
     const poses = pickPoses(scene, 4, seededRandom([0, 0.5, 0.99, 0.25]));
     const prompt = buildIdentitySetPrompt(scene, outfit, poses);
-    expect(prompt).toContain('exact face identity from the reference photo');
-    for (const pose of poses) expect(prompt).toContain(stripMarkdown(pose.description));
+    expect(prompt).toContain('exact face identity of the main');
+    expect(prompt).toContain('partner a different person, different hairstyle');
+    expect(prompt).toContain('visible pores');
+    expect(prompt).toContain('true-to-life colour');
+    for (const pose of poses) {
+      expect(prompt).toContain(pose.title.toLowerCase().split(/\s+/).slice(0, 6).join(' '));
+    }
+    // Keyword-dense and short enough for CLIP-style encoders.
+    expect(prompt.split(/\s+/).length).toBeLessThan(140);
   });
 
   it('adds the PhotoMaker trigger word', () => {

@@ -148,7 +148,9 @@ const App: React.FC = () => {
       const scene = sceneOptions[sceneKey];
       const outfit = outfitOptions[outfitKey];
       const poses = pickPoses(scene, FRAME_COUNT);
-      const framePrompts = poses.map((pose) => buildFramePrompt(scene, outfit, pose.description));
+      const framePrompts = poses.map((pose, i) =>
+        buildFramePrompt(scene, outfit, pose.description, i, 'identity'),
+      );
       const setPrompt = buildIdentitySetPrompt(scene, outfit, poses);
       const seed = Math.floor(Math.random() * 1_000_000_000);
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
@@ -235,7 +237,7 @@ const App: React.FC = () => {
         id: i + 1,
         url: null,
         title: `${i + 1}. ${pose.title}`,
-        prompt: buildFramePrompt(scene, outfit, pose.description),
+        prompt: buildFramePrompt(scene, outfit, pose.description, i, 'concept'),
         status: 'loading',
         statusText: 'Waiting in the free queue…',
         seed: seeds[i],

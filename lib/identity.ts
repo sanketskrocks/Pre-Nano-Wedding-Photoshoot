@@ -27,6 +27,8 @@
  * The UI never claims both faces are matched as a guarantee.
  */
 
+import { buildPhotoMakerPrompt } from './prompt';
+
 export type IdentityProviderId = 'dreamo' | 'qwen2511' | 'pulid-flux' | 'pulid' | 'photomaker';
 
 export interface IdentityProvider {
@@ -100,24 +102,36 @@ export const IDENTITY_SPACE_NAMES =
   'DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX and PuLID by yanze, or PhotoMaker V2 by TencentARC';
 
 export const IDENTITY_NEGATIVE_PROMPT =
-  'flaws in the eyes, flaws in the face, lowres, low quality, worst quality, ' +
-  'text, watermark, deformed, mutated, ugly, disfigured, bad hands, extra fingers, blurry';
+  'waxy skin, plastic skin, airbrushed, beauty filter, oversmoothed skin, ' +
+  'CGI, 3d render, cartoon, illustration, painting, doll-like, uncanny, ' +
+  'oversaturated, neon colours, HDR glow, orange-teal filter, blown highlights, ' +
+  'identical twins, same face on both people, same hairstyle on both people, ' +
+  'stiff posed smile, stock-photo stiffness, studio backdrop, ' +
+  'flaws in the eyes, flaws in the face, asymmetric eyes, distorted face, ' +
+  'deformed hands, extra fingers, missing fingers, fused fingers, extra limbs, ' +
+  'lowres, low quality, worst quality, text, watermark, logo, blurry';
 
 /**
  * Anti-waxy negative for the FLUX engines: the rejected SDXL output
  * looked airbrushed/plastic, so name that failure mode explicitly.
  */
 export const ANTI_WAXY_NEGATIVE_PROMPT =
-  'waxy skin, plastic skin, airbrushed, CGI, 3d render, cartoon, illustration, ' +
-  'oversmoothed skin, beauty filter, deformed hands, extra fingers, missing fingers, ' +
-  'distorted face, asymmetric eyes, text, watermark, logo, low quality, blurry';
+  'waxy skin, plastic skin, airbrushed, oversmoothed skin, beauty filter, ' +
+  'porcelain skin, doll-like, uncanny valley, CGI, 3d render, cartoon, ' +
+  'illustration, painting, oversaturated, neon colours, HDR glow, ' +
+  'orange-teal filter, blown highlights, shiny forehead, identical twins, ' +
+  'same face on both people, same hairstyle on both people, siblings, ' +
+  'stiff posed smile, frozen grin, stock-photo stiffness, studio backdrop, ' +
+  'deformed hands, extra fingers, missing fingers, fused fingers, extra limbs, ' +
+  'distorted face, asymmetric eyes, crossed eyes, bad teeth, ' +
+  'text, watermark, logo, low quality, blurry, out of focus faces';
 
 /** Photorealism block appended to every FLUX identity prompt. */
 export const PHOTOREALISM_BLOCK =
-  'Shot on a full-frame camera with an 85mm lens at f/2.0, natural skin texture ' +
-  'with visible pores, realistic fabric weave and jewellery detail, soft natural ' +
-  'daylight, true-to-life colour, editorial wedding photography, sharp focus on ' +
-  'the faces, shallow depth of field.';
+  'Real unretouched skin, natural skin texture with visible pores, natural shine, ' +
+  'individual hair strands, candid mid-moment expressions, true-to-life ' +
+  'colour with restrained saturation, realistic fabric weave, sharp focus ' +
+  'on the faces, photographed like a well-exposed RAW wedding photograph.';
 
 /**
  * Frontal-face direction: identity transfer is only verifiable (and
@@ -129,24 +143,82 @@ export const FRONTAL_FACE_INSTRUCTION =
   'front-facing or at most a gentle three-quarter turn, never in profile, ' +
   'faces large in the frame and in sharp focus.';
 
-/** Identity prompt for DreamO / PuLID-FLUX: base + frontal + photoreal. */
+/**
+ * Identity prompt for DreamO: the frame prompt from lib/prompt.ts is
+ * already photographer-grade (shot plan, staged action, skin/colour
+ * realism, partner differentiation), so only re-assert identity +
+ * frontal faces at the end, where FLUX still attends. The realism
+ * block is appended only for bare prompts that lack it.
+ */
 export function buildIdentityFramePrompt(basePrompt: string): string {
-  return `${basePrompt.trim()}\n${FRONTAL_FACE_INSTRUCTION}\n${PHOTOREALISM_BLOCK}`;
+  const base = basePrompt.trim();
+  const realism = base.includes('visible pores') ? '' : `\n${PHOTOREALISM_BLOCK}`;
+  const frontal = base.includes('never in profile') ? '' : ` ${FRONTAL_FACE_INSTRUCTION}`;
+  return (
+    `${base}\nIdentity first: the main person keeps the exact face, hairstyle ` +
+    `and skin tone from the reference photo; the partner stays a clearly ` +
+    `different person.${frontal}${realism}`
+  );
 }
 
 /**
- * Edit prompt for Qwen-Image-Edit: it edits the uploaded photo itself,
- * so instruct it to keep BOTH people identical and only restyle the
- * scene, outfits and pose around them.
+ * PuLID-FLUX reads identity conditioning slightly weaker than DreamO,
+ * so its variant repeats the lock with stronger wording and names the
+ * failure mode (partner cloning) explicitly.
+ */
+export function buildPuLIDFluxFramePrompt(basePrompt: string): string {
+  const base = basePrompt.trim();
+  const realism = base.includes('visible pores') ? '' : `\n${PHOTOREALISM_BLOCK}`;
+  const frontal = base.includes('never in profile') ? '' : ` ${FRONTAL_FACE_INSTRUCTION}`;
+  return (
+    `${base}\nStrong identity preservation: the main person must be ` +
+    `recognisably the same individual as in the reference photo — same face ` +
+    `structure, eyes, nose, smile and hairstyle. Do not transfer the main ` +
+    `person's face or hairstyle onto the partner.${frontal}${realism}`
+  );
+}
+
+/**
+ * Edit prompt for Qwen-Image-Edit: instruction style, because it edits
+ * the uploaded photo itself. State what must NOT change first (both
+ * faces, hair, skin tone), then what to change (scene, wardrobe,
+ * pose, light), then the photographic finish. Rewrite stays off so
+ * these instructions reach the model verbatim.
  */
 export function buildEditFramePrompt(basePrompt: string): string {
+  const base = basePrompt.trim();
+  const realism = base.includes('visible pores') ? '' : `\n${PHOTOREALISM_BLOCK}`;
   return (
-    'Edit this photo into the pre-wedding photograph described below. ' +
+    'Edit this photo into a new pre-wedding photograph. ' +
     'Keep both people exactly the same: identical faces, hairstyles, skin tone ' +
-    'and build as in the original photo — do not change or beautify their faces. ' +
-    'Change only the background, outfits, lighting and pose as described.\n' +
-    `${basePrompt.trim()}\n${FRONTAL_FACE_INSTRUCTION}\n${PHOTOREALISM_BLOCK}`
+    'and build as in the original photo — do not change, beautify or slim ' +
+    'their faces, and do not swap their identities. ' +
+    'Change only the location, outfits, pose, lighting and camera framing ' +
+    'to match this brief:\n' +
+    `${base}${base.includes('never in profile') ? '' : `\n${FRONTAL_FACE_INSTRUCTION}`}${realism}`
   );
+}
+
+/**
+ * The exact prompt sent to each provider. Per-frame FLUX engines get
+ * the full natural-language frame prompt with provider-tuned identity
+ * wording; Qwen gets instruction-style edit wording; the SDXL batch
+ * tail gets the compact keyword set prompt (PhotoMaker with its
+ * trigger word). Pure + unit-tested; the service just calls this.
+ */
+export function buildProviderPrompt(provider: IdentityProvider, basePrompt: string): string {
+  switch (provider.id) {
+    case 'dreamo':
+      return buildIdentityFramePrompt(basePrompt);
+    case 'qwen2511':
+      return buildEditFramePrompt(basePrompt);
+    case 'pulid-flux':
+      return buildPuLIDFluxFramePrompt(basePrompt);
+    case 'photomaker':
+      return buildPhotoMakerPrompt(basePrompt);
+    case 'pulid':
+      return basePrompt;
+  }
 }
 
 function clampSeed(seed: number, max: number): number {
@@ -274,9 +346,11 @@ export function buildPhotoMakerData(
   return [
     [{ path: uploadedPath }],
     prompt,
-    'nsfw, lowres, bad anatomy, bad hands, text, error, missing fingers, ' +
-      'extra digit, fewer digits, cropped, worst quality, low quality, ' +
-      'jpeg artifacts, signature, watermark, blurry',
+    'nsfw, waxy skin, plastic skin, airbrushed, beauty filter, CGI, cartoon, ' +
+      'oversaturated, HDR glow, identical twins, same hairstyle on both people, ' +
+      'stiff posed smile, lowres, bad anatomy, bad hands, text, error, ' +
+      'missing fingers, extra digit, fewer digits, fused fingers, cropped, ' +
+      'worst quality, low quality, jpeg artifacts, signature, watermark, blurry',
     '35mm film / Portrait (2:3)',
     'Photographic (Default)',
     30, // steps

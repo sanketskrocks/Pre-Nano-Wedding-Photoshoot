@@ -1,15 +1,13 @@
 import {
   IDENTITY_PROVIDERS,
   IdentityGenerationError,
-  buildEditFramePrompt,
-  buildIdentityFramePrompt,
   buildProviderData,
+  buildProviderPrompt,
   extractProviderImageUrls,
   parseSseBuffer,
   runIdentityChain,
   type IdentityProvider,
 } from '../lib/identity';
-import { buildPhotoMakerPrompt } from '../lib/prompt';
 
 /**
  * Face-matched generation through free Hugging Face Spaces, in chain
@@ -185,13 +183,11 @@ async function toDisplayUrl(remoteUrl: string, signal?: AbortSignal): Promise<st
   }
 }
 
-/** Prompt actually sent to a provider for one frame / one batch. */
-function promptFor(provider: IdentityProvider, basePrompt: string): string {
-  if (provider.id === 'qwen2511') return buildEditFramePrompt(basePrompt);
-  if (provider.id === 'photomaker') return buildPhotoMakerPrompt(basePrompt);
-  if (provider.kind === 'per-frame') return buildIdentityFramePrompt(basePrompt);
-  return basePrompt;
-}
+/**
+ * Prompt actually sent to a provider for one frame / one batch —
+ * provider-tuned variants live in lib/identity.ts (pure, tested).
+ */
+const promptFor = buildProviderPrompt;
 
 /**
  * Generate face-matched frames through the provider chain.
