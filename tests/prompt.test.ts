@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildFramePrompt, buildSetInstructions, pickPoses, poseTitle } from '../lib/prompt';
+import {
+  buildFramePrompt,
+  buildIdentitySetPrompt,
+  buildPhotoMakerPrompt,
+  buildSetInstructions,
+  pickPoses,
+  poseTitle,
+  stripMarkdown,
+} from '../lib/prompt';
 import { outfitOptions, sceneOptions } from '../constants';
 
 const scene = sceneOptions.kyotoCherry;
@@ -46,16 +54,17 @@ describe('poseTitle', () => {
 describe('prompt building', () => {
   it('locks style, scene and outfit into the shared instructions', () => {
     const instructions = buildSetInstructions(scene, outfit);
-    expect(instructions).toContain(scene.styleLock);
-    expect(instructions).toContain(scene.scene);
-    expect(instructions).toContain(outfit.description);
-    expect(instructions).toContain('ABSOLUTELY IDENTICAL and LOCKED');
+    expect(instructions).toContain(stripMarkdown(scene.styleLock));
+    expect(instructions).toContain(stripMarkdown(scene.scene));
+    expect(instructions).toContain(stripMarkdown(outfit.description));
+    expect(instructions).toContain('Consistent colour tone');
+    expect(instructions).not.toContain('**');
   });
 
   it('appends the pose and 9:16 mandate to each frame prompt', () => {
     const prompt = buildFramePrompt(scene, outfit, scene.poseFocus[0]);
-    expect(prompt).toContain(scene.poseFocus[0]);
-    expect(prompt).toContain('photorealistic 9:16');
+    expect(prompt).toContain(stripMarkdown(scene.poseFocus[0]));
+    expect(prompt).toContain('Photorealistic vertical 9:16');
     expect(prompt.startsWith(buildSetInstructions(scene, outfit))).toBe(true);
   });
 
@@ -67,5 +76,22 @@ describe('prompt building', () => {
     for (const prompt of prompts) {
       expect(prompt.startsWith(shared)).toBe(true);
     }
+  });
+});
+
+describe('identity prompts', () => {
+  it('asks for exact main-face identity and varied poses in one set prompt', () => {
+    const poses = pickPoses(scene, 4, seededRandom([0, 0.5, 0.99, 0.25]));
+    const prompt = buildIdentitySetPrompt(scene, outfit, poses);
+    expect(prompt).toContain('exact face identity from the reference photo');
+    for (const pose of poses) expect(prompt).toContain(stripMarkdown(pose.description));
+  });
+
+  it('adds the PhotoMaker trigger word', () => {
+    expect(buildPhotoMakerPrompt('at a Haldi ceremony')).toBe('a person img, at a Haldi ceremony');
+  });
+
+  it('strips markdown emphasis from catalogue copy', () => {
+    expect(stripMarkdown('**bold**  and   spaced')).toBe('bold and spaced');
   });
 });

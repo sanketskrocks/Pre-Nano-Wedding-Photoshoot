@@ -9,7 +9,10 @@ export const Header: React.FC = () => {
         <span className="font-light text-gray-500">Photoshoot</span>
       </h1>
       <p className="text-gray-500 max-w-2xl mx-auto">
-        Upload <strong>one primary facial reference photo</strong> for consistent characters. Select a <strong>Scene</strong> and an <strong>Outfit</strong> to generate 4 <strong>randomized, candid poses</strong>.
+        Upload <strong>one clear photo</strong>, pick a <strong>Scene</strong> and{' '}
+        <strong>Outfit</strong>, and generate 4 pre-wedding concept frames with the{' '}
+        <strong>main face matched to your photo</strong> — 100% free, no signup, no key,
+        no payment.
       </p>
     </header>
   );

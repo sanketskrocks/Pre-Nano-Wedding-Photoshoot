@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.5.0] - 2026-12-26
+
+### Changed
+
+- **100% free, no key/signup/payment.** Removed the Gemini API-key flow
+  entirely (key panel, env key, `@google/genai` dependency).
+- **Face-matched generation is now the default**: upload one clear
+  photo and the main face is matched exactly by a free identity model —
+  PuLID (Hugging Face Space) first, PhotoMaker V2 as fallback, called
+  anonymously from the browser. One call returns all 4 variations.
+  Honest limits, stated in the UI: one identity is preserved (largest/
+  clearest face; the partner is AI-generated), and anonymous ZeroGPU
+  quota is a small shared daily pool, so runs can occasionally be
+  refused — the app tries the second service, then says so plainly.
+  Photo upload happens only in this mode, only after a consent tick.
+- **Concept-only mode**: free Pollinations text-to-image (432×768,
+  small watermark, ~1 image/45s) with sequential queue, countdowns and
+  automatic rate-limit retries. Clearly labelled everywhere: faces are
+  generic AI people, NOT matched to your photo. Photo never uploaded.
+- Demo mode renamed **Instant preview** (placeholder cards, `?demo=1`
+  still works). Per-frame retry, cancel generation, live progress.
+
 ## [0.4.0] - 2026-12-26
 
 ### Added

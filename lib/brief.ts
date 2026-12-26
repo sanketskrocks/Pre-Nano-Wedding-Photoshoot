@@ -16,24 +16,39 @@ export interface ConceptBriefInput {
   scene: Scene;
   outfit: Outfit;
   frames: BriefFrame[];
-  /** True when the set came from Demo mode; the brief is labelled DEMO. */
-  demoMode: boolean;
+  /** True for instant-preview placeholder sets; the brief is labelled PREVIEW. */
+  previewMode: boolean;
+  /** True when frames were face-matched to the uploaded photo. */
+  faceMatched?: boolean;
   /** ISO date string (yyyy-mm-dd) injected by the caller for determinism. */
   date: string;
 }
 
-export function buildConceptBrief({ scene, outfit, frames, demoMode, date }: ConceptBriefInput): string {
+export function buildConceptBrief({ scene, outfit, frames, previewMode, faceMatched, date }: ConceptBriefInput): string {
   const lines: string[] = [
-    `# Pre-Wedding Concept Brief${demoMode ? ' (DEMO)' : ''}`,
+    `# Pre-Wedding Concept Brief${previewMode ? ' (PREVIEW)' : ''}`,
     '',
     `Generated ${date} with Pre-Nano Wedding Photoshoot.`,
     '',
   ];
-  if (demoMode) {
+  if (previewMode) {
     lines.push(
-      '> DEMO brief: frames are placeholder concept cards, not AI generations.',
-      '> The scene, outfit, poses and prompts below are the real plan — add a',
-      '> Gemini API key in the app to generate the frames.',
+      '> PREVIEW brief: frames are placeholder concept cards, not AI generations.',
+      '> The scene, outfit, poses and prompts below are the real plan — use',
+      '> the free face-matched generator in the app to generate the frames.',
+      '',
+    );
+  } else if (faceMatched) {
+    lines.push(
+      '> Face-matched concept frames: the main person\'s face identity comes',
+      '> from the uploaded reference photo (free identity model). The partner',
+      '> is AI-generated. Concepts only — not photographs of a real event.',
+      '',
+    );
+  } else {
+    lines.push(
+      '> Concept-only frames: faces are generic AI-generated people and do',
+      '> NOT match any uploaded photo. Use them for scene/outfit/pose planning.',
       '',
     );
   }
@@ -72,6 +87,8 @@ export function buildConceptBrief({ scene, outfit, frames, demoMode, date }: Con
     '  locked across the set, as in the style lock above.',
     '- Candid energy over stiff posing: genuine laughter, movement, connection.',
     '- Faces visible in every frame; check expressions before moving on.',
+    '- Face-matched frames preserve the main person only; plan the partner\'s',
+    '  look with the couple directly.',
     '- Shoot vertical 9:16 masters; crop for print from the full frame.',
     '',
     '## Prompt summary (shared set instructions)',
@@ -92,7 +109,7 @@ export function buildConceptBrief({ scene, outfit, frames, demoMode, date }: Con
     '---',
     '',
     'Concepts only: agree the look with the couple before booking locations,',
-    'outfits and crew. Only use reference photos of people who consented.',
+    'outfits and crew. Only use photos of people who consented to this use.',
     '',
   );
   return lines.join('\n');

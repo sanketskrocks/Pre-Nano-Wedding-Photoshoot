@@ -6,14 +6,16 @@ Only the latest release on the `main` branch is supported.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for security problems. Report privately to
-the maintainer through GitHub (repository Security tab, if enabled, or a
-private message to the maintainer). Include steps to reproduce and the impact
-you observed. You should receive a response within a reasonable time.
+Please do not open a public issue for security problems. Report privately
+to the maintainer through GitHub (repository Security tab, if enabled, or
+a private message to the maintainer). Include steps to reproduce and the
+impact you observed. You should receive a response within a reasonable time.
 
-## API keys
+## Privacy and third-party services
 
-This app uses a bring-your-own Gemini API key in a client-side build. Never
-commit a real key. For public deployments, use a backend proxy and a
-restricted key. If you believe a key has been exposed in this repository,
-report it privately immediately.
+This app has no accounts, keys or payment. In face-matched mode the
+user's photo is uploaded from their browser to a free Hugging Face Space
+(PuLID, or PhotoMaker V2 as fallback) only after explicit consent in the
+UI. In concept/preview modes the photo never leaves the browser; concept
+prompts go to Pollinations. Never commit photos of real people, secrets,
+or `.env` files to this repository.

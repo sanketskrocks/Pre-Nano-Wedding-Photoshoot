@@ -27,14 +27,27 @@ export const ImageCard: React.FC<ImageCardProps> = ({ image, onRegenerate, onPre
       <div className="w-full" style={{ aspectRatio: '9 / 16' }}>
         <div className="w-full h-full bg-gray-800 rounded-lg overflow-hidden flex items-center justify-center relative">
           {image.status === 'loading' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-gray-400">
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-3 text-gray-400">
               <Spinner />
-              <p className="mt-2 text-pink-300 text-xs">Generating...</p>
+              <p className="mt-2 text-center text-pink-300 text-xs" aria-live="polite">
+                {image.statusText ?? 'Generating...'}
+              </p>
             </div>
           )}
           {image.status === 'error' && (
-            <div className="absolute inset-0 flex items-center justify-center text-red-400 p-2 text-center text-sm">
-              Generation Failed
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 p-3 text-center">
+              <p className="text-red-300 text-xs leading-relaxed">
+                {image.error ?? 'Generation failed.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => onRegenerate(image.id)}
+                aria-label={`Retry frame: ${image.title}`}
+                className="rounded-full bg-yellow-500 px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-yellow-600 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-yellow-300"
+                disabled={isGenerating}
+              >
+                Retry frame
+              </button>
             </div>
           )}
           {image.url && image.status === 'success' && (

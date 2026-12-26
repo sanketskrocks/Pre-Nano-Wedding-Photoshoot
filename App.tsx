@@ -5,22 +5,13 @@ import { OutputPanel } from './components/OutputPanel';
 import { MessageBox } from './components/MessageBox';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { PromptModal } from './components/PromptModal';
-import { UploadedImage, GeneratedImage, Message, SceneKey, OutfitKey } from './types';
-import {
-  generateSingleImageApi,
-  hasApiKey,
-  hasEnvApiKey,
-  setRuntimeApiKey,
-  getMaskedRuntimeApiKey,
-} from './services/geminiService';
-import {
-  API_KEY_SESSION_STORAGE_KEY,
-  normalizeApiKey,
-  parseStoredApiKey,
-} from './lib/apiKey';
+import { GeneratedImage, GenerationMode, Message, SceneKey, OutfitKey } from './types';
+import { generateFaceMatchedImages } from './services/identityService';
+import { generateConceptImage } from './services/freeImageService';
 import { sceneOptions, outfitOptions } from './constants';
-import { buildFramePrompt, pickPoses } from './lib/prompt';
-import { createDemoImages } from './lib/demo';
+import { buildFramePrompt, buildIdentitySetPrompt, pickPoses } from './lib/prompt';
+import { createPreviewImages } from './lib/demo';
+import { frameSeeds, runSequentialQueue } from './lib/pollinations';
 import { composeContactSheet } from './lib/contactSheet';
 import { conceptBriefDownloadName, contactSheetDownloadName } from './lib/filenames';
 import {
@@ -37,35 +28,39 @@ import { downloadBlob } from './lib/download';
 
 const FRAME_COUNT = 4;
 
-/** `?demo=1` opens the app in Demo mode with a sample set already loaded. */
-function demoRequestedByUrl(): boolean {
+/** `?demo=1` / `?preview=1` opens instant preview with a sample set. */
+function previewRequestedByUrl(): boolean {
   if (typeof window === 'undefined') return false;
-  return new URLSearchParams(window.location.search).get('demo') === '1';
+  const params = new URLSearchParams(window.location.search);
+  return params.get('demo') === '1' || params.get('preview') === '1';
 }
 
-/**
- * Read a runtime API key saved earlier in this tab session. The key is
- * kept in sessionStorage only — cleared when the tab closes, never in
- * localStorage. Returns the key or null; never log the value.
- */
-function readStoredApiKey(): string | null {
-  try {
-    return parseStoredApiKey(window.sessionStorage.getItem(API_KEY_SESSION_STORAGE_KEY));
-  } catch {
-    return null;
-  }
+function revokeBlobUrl(url: string | null | undefined): void {
+  if (url && url.startsWith('blob:')) URL.revokeObjectURL(url);
+}
+
+interface SetSnapshot {
+  sceneKey: SceneKey;
+  outfitKey: OutfitKey;
+  mode: GenerationMode;
 }
 
 const App: React.FC = () => {
-  const [uploadedImage, setUploadedImage] = useState<UploadedImage | null>(null);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [consent, setConsent] = useState<boolean>(false);
   const [selectedScene, setSelectedScene] = useState<SceneKey | ''>('');
   const [selectedOutfit, setSelectedOutfit] = useState<OutfitKey | ''>('');
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
+  const [progress, setProgress] = useState<string | null>(null);
   const [isBuildingSheet, setIsBuildingSheet] = useState<boolean>(false);
   const [message, setMessage] = useState<Message | null>(null);
   const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
   const [showPrompts, setShowPrompts] = useState<boolean>(false);
+  // Face-matched is the default: exact main face, free, no key/signup/payment.
+  const [mode, setMode] = useState<GenerationMode>(() =>
+    previewRequestedByUrl() ? 'preview' : 'face',
+  );
   const [favourites, setFavourites] = useState<FavouriteCombo[]>(() => {
     try {
       return parseFavourites(
@@ -77,122 +72,192 @@ const App: React.FC = () => {
       return [];
     }
   });
-  // Snapshot of the set currently on screen, so briefs/prompts stay correct
-  // even if the selectors change afterwards.
-  const [lastSet, setLastSet] = useState<{ sceneKey: SceneKey; outfitKey: OutfitKey; demoMode: boolean } | null>(null);
-  // Runtime (pasted) API key, restored from this tab's sessionStorage.
-  // Only the masked form is kept in state for display.
-  const [runtimeKeyMasked, setRuntimeKeyMasked] = useState<string | null>(null);
-  // Without an API key the app starts in Demo mode so first-time visitors
-  // see a working product instead of an error.
-  const [demoMode, setDemoMode] = useState<boolean>(
-    () => demoRequestedByUrl() || !(hasEnvApiKey || readStoredApiKey() !== null),
-  );
-  const hasKey = hasEnvApiKey || runtimeKeyMasked !== null;
-  const demoSeeded = useRef(false);
-
-  // Activate a key saved earlier in this tab session, if any.
-  useEffect(() => {
-    const stored = readStoredApiKey();
-    if (stored !== null && setRuntimeApiKey(stored)) {
-      setRuntimeKeyMasked(getMaskedRuntimeApiKey());
-    }
-  }, []);
+  const [lastSet, setLastSet] = useState<SetSnapshot | null>(null);
+  const previewSeeded = useRef(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const imagesRef = useRef<GeneratedImage[]>([]);
+  imagesRef.current = generatedImages;
 
   useEffect(() => {
     try {
       window.localStorage.setItem(FAVOURITES_STORAGE_KEY, serializeFavourites(favourites));
     } catch {
-      // Storage unavailable (private mode) — favourites simply won't persist.
+      // Storage unavailable — favourites simply won't persist.
     }
   }, [favourites]);
 
   const showMessage = useCallback((text: string, type: Message['type']) => {
     setMessage({ text, type });
-    // Cleared by the MessageBox component itself
   }, []);
 
-  const runDemoSet = useCallback((sceneKey: SceneKey, outfitKey: OutfitKey) => {
-    setGeneratedImages(createDemoImages(sceneOptions[sceneKey], outfitOptions[outfitKey], FRAME_COUNT));
-    setLastSet({ sceneKey, outfitKey, demoMode: true });
+  const replaceImages = useCallback((next: GeneratedImage[]) => {
+    imagesRef.current.forEach((img) => {
+      if (!next.some((n) => n.url === img.url)) revokeBlobUrl(img.url);
+    });
+    setGeneratedImages(next);
   }, []);
 
-  // Seed a sample demo set when arriving via ?demo=1.
+  const updateImage = useCallback((id: number, patch: Partial<GeneratedImage>) => {
+    setGeneratedImages((prev) =>
+      prev.map((img) => {
+        if (img.id !== id) return img;
+        if (patch.url !== undefined && patch.url !== img.url) revokeBlobUrl(img.url);
+        return { ...img, ...patch };
+      }),
+    );
+  }, []);
+
+  const runPreviewSet = useCallback(
+    (sceneKey: SceneKey, outfitKey: OutfitKey) => {
+      replaceImages(createPreviewImages(sceneOptions[sceneKey], outfitOptions[outfitKey], FRAME_COUNT));
+      setLastSet({ sceneKey, outfitKey, mode: 'preview' });
+    },
+    [replaceImages],
+  );
+
   useEffect(() => {
-    if (!demoSeeded.current && demoRequestedByUrl()) {
-      demoSeeded.current = true;
+    if (!previewSeeded.current && previewRequestedByUrl()) {
+      previewSeeded.current = true;
       const sceneKey = Object.keys(sceneOptions)[0] as SceneKey;
       const outfitKey = Object.keys(outfitOptions)[0] as OutfitKey;
       setSelectedScene(sceneKey);
       setSelectedOutfit(outfitKey);
-      runDemoSet(sceneKey, outfitKey);
+      runPreviewSet(sceneKey, outfitKey);
     }
-  }, [runDemoSet]);
+  }, [runPreviewSet]);
 
-  const handleDemoModeChange = (enabled: boolean) => {
-    setDemoMode(enabled);
-    if (enabled) {
-      showMessage('Demo mode on — placeholder concept cards, no API key needed.', 'info');
-    } else if (!hasApiKey()) {
-      showMessage(
-        'Demo mode off — paste your free Gemini API key in the panel below to generate real frames.',
-        'error',
-      );
+  const handleModeChange = (next: GenerationMode) => {
+    setMode(next);
+    if (next === 'face') {
+      showMessage('Face-matched mode: your main face, free — no signup, key or payment.', 'info');
+    } else if (next === 'concept') {
+      showMessage('Concept-only mode: faces are generic AI people, NOT matched to your photo.', 'info');
+    } else {
+      showMessage('Instant preview: placeholder concept cards, no generation.', 'info');
     }
   };
 
-  const handleSaveApiKey = useCallback(
-    (key: string): boolean => {
-      const normalized = normalizeApiKey(key);
-      if (normalized === null || !setRuntimeApiKey(normalized)) {
-        showMessage('That does not look like a valid API key. Paste it exactly as Google gave it.', 'error');
-        return false;
-      }
+  const handleCancel = useCallback(() => {
+    abortRef.current?.abort(new Error('Cancelled by user'));
+  }, []);
+
+  /** Face-matched set: ONE identity call returns up to 4 samples. */
+  const generateFaceSet = useCallback(
+    async (sceneKey: SceneKey, outfitKey: OutfitKey, signal: AbortSignal) => {
+      if (!photo) throw new Error('Upload a clear photo first — the largest face will be matched.');
+      const scene = sceneOptions[sceneKey];
+      const outfit = outfitOptions[outfitKey];
+      const poses = pickPoses(scene, FRAME_COUNT);
+      const prompt = buildIdentitySetPrompt(scene, outfit, poses);
+      const seed = Math.floor(Math.random() * 1_000_000_000);
+      const initial: GeneratedImage[] = poses.map((pose, i) => ({
+        id: i + 1,
+        url: null,
+        title: `${i + 1}. ${pose.title}`,
+        prompt,
+        status: 'loading',
+        statusText: 'Waiting for the free face-matching service…',
+        seed,
+      }));
+      replaceImages(initial);
+      setLastSet({ sceneKey, outfitKey, mode: 'face' });
+      setProgress('Matching your face on the free GPU…');
+
       try {
-        // Session only: cleared when the tab closes. Never localStorage.
-        window.sessionStorage.setItem(API_KEY_SESSION_STORAGE_KEY, normalized);
-      } catch {
-        // Storage unavailable — the key still works until the page reloads.
+        const { urls, providerLabel } = await generateFaceMatchedImages(
+          photo,
+          prompt,
+          seed,
+          FRAME_COUNT,
+          ({ message: progressMessage }) => {
+            setProgress(progressMessage);
+            setGeneratedImages((prev) =>
+              prev.map((img) =>
+                img.status === 'loading' ? { ...img, statusText: progressMessage } : img,
+              ),
+            );
+          },
+          signal,
+        );
+        const results = initial.map((img, i) =>
+          urls[i]
+            ? { ...img, url: urls[i], status: 'success' as const, statusText: undefined }
+            : {
+                ...img,
+                status: 'error' as const,
+                statusText: undefined,
+                error: 'This variation was not returned. Retry this frame.',
+              },
+        );
+        replaceImages(results);
+        showMessage(
+          `Face-matched set ready via ${providerLabel} — main face matched, partner AI-generated.`,
+          'success',
+        );
+      } catch (error) {
+        if (signal.aborted) throw error;
+        const errorMessage = error instanceof Error ? error.message : 'Face-matched generation failed.';
+        replaceImages(
+          initial.map((img) => ({ ...img, status: 'error' as const, statusText: undefined, error: errorMessage })),
+        );
+        showMessage(errorMessage, 'error');
       }
-      setRuntimeKeyMasked(getMaskedRuntimeApiKey());
-      setDemoMode(false);
-      showMessage('API key active for this session — Demo mode off. Upload a photo and generate real frames.', 'success');
-      return true;
     },
-    [showMessage],
+    [photo, replaceImages, showMessage],
   );
 
-  const handleClearApiKey = useCallback(() => {
-    setRuntimeApiKey(null);
-    try {
-      window.sessionStorage.removeItem(API_KEY_SESSION_STORAGE_KEY);
-    } catch {
-      // Nothing to clear if storage is unavailable.
-    }
-    setRuntimeKeyMasked(null);
-    if (hasEnvApiKey) {
-      showMessage('Session key cleared — the environment key is still active.', 'info');
-    } else {
-      setDemoMode(true);
-      showMessage('API key cleared. Back in Demo mode — paste a key any time to generate real frames.', 'info');
-    }
-  }, [showMessage]);
+  /** Concept-only set: sequential Pollinations queue, faces NOT matched. */
+  const generateConceptSet = useCallback(
+    async (sceneKey: SceneKey, outfitKey: OutfitKey, signal: AbortSignal) => {
+      const scene = sceneOptions[sceneKey];
+      const outfit = outfitOptions[outfitKey];
+      const poses = pickPoses(scene, FRAME_COUNT);
+      const seeds = frameSeeds(Math.floor(Math.random() * 1_000_000_000), FRAME_COUNT);
+      const initial: GeneratedImage[] = poses.map((pose, i) => ({
+        id: i + 1,
+        url: null,
+        title: `${i + 1}. ${pose.title}`,
+        prompt: buildFramePrompt(scene, outfit, pose.description),
+        status: 'loading',
+        statusText: 'Waiting in the free queue…',
+        seed: seeds[i],
+      }));
+      replaceImages(initial);
+      setLastSet({ sceneKey, outfitKey, mode: 'concept' });
 
-  const processSingleGeneration = useCallback(
-    async (imageState: GeneratedImage): Promise<GeneratedImage> => {
-      try {
-        if (!uploadedImage) throw new Error('Reference image is missing.');
-        const imageUrl = await generateSingleImageApi(imageState.prompt!, [uploadedImage]);
-        showMessage(`Variation ${imageState.id} generated!`, 'success');
-        return { ...imageState, url: imageUrl, status: 'success' };
-      } catch (error) {
-        console.error(`Generation failed for image ${imageState.id}:`, error);
-        const errorMessage = error instanceof Error ? error.message : 'An unknown error occurred.';
-        showMessage(`Variation ${imageState.id} failed: ${errorMessage}`, 'error');
-        return { ...imageState, status: 'error' };
+      await runSequentialQueue(
+        initial,
+        async (frame, index) => {
+          setProgress(
+            `Frame ${index + 1} of ${FRAME_COUNT} — free generator allows about 1 image every 45s, please wait…`,
+          );
+          try {
+            const { url } = await generateConceptImage(
+              frame.prompt!,
+              frame.seed!,
+              (secondsLeft) => {
+                const text = `Free limit: next frame in ${secondsLeft}s (about 1 image every 45s)…`;
+                setProgress(`Frame ${index + 1} of ${FRAME_COUNT} — ${text}`);
+                updateImage(frame.id, { statusText: text });
+              },
+              signal,
+            );
+            updateImage(frame.id, { url, status: 'success', statusText: undefined, error: undefined });
+            return url;
+          } catch (error) {
+            if (signal.aborted) throw error;
+            const errorMessage = error instanceof Error ? error.message : 'Generation failed.';
+            updateImage(frame.id, { status: 'error', statusText: undefined, error: errorMessage });
+            throw error;
+          }
+        },
+        { shouldStop: () => signal.aborted },
+      );
+      if (!signal.aborted) {
+        showMessage('Concept set ready — reminder: faces are generic AI people, not matched to your photo.', 'success');
       }
     },
-    [uploadedImage, showMessage],
+    [replaceImages, updateImage, showMessage],
   );
 
   const handleGeneratePhotoshoot = useCallback(async () => {
@@ -204,64 +269,115 @@ const App: React.FC = () => {
       showMessage('Please select an outfit.', 'error');
       return;
     }
-
-    if (demoMode) {
-      runDemoSet(selectedScene, selectedOutfit);
-      showMessage('Demo set ready — paste your free Gemini API key in the panel for real AI frames.', 'success');
+    if (mode === 'preview') {
+      runPreviewSet(selectedScene, selectedOutfit);
+      showMessage('Instant preview ready — switch to Face-matched for real frames, free.', 'success');
+      return;
+    }
+    if (mode === 'face' && !photo) {
+      showMessage('Upload a clear photo first — the largest, clearest face will be matched.', 'error');
+      return;
+    }
+    if (mode === 'face' && !consent) {
+      showMessage('Tick the permission box so your photo can be uploaded to the free face-matching service.', 'error');
       return;
     }
 
-    if (!hasApiKey()) {
-      showMessage(
-        'No Gemini API key yet. Paste your free key in the "Your Gemini API key" panel, or switch on Demo mode.',
-        'error',
-      );
-      return;
-    }
-    if (!uploadedImage) {
-      showMessage('Please upload a reference photo.', 'error');
-      return;
-    }
-
+    const controller = new AbortController();
+    abortRef.current = controller;
     setIsGenerating(true);
-    const scene = sceneOptions[selectedScene];
-    const outfit = outfitOptions[selectedOutfit];
-    const initialImages: GeneratedImage[] = pickPoses(scene, FRAME_COUNT).map((pose, i) => ({
-      id: i + 1,
-      url: null,
-      title: `${i + 1}. ${pose.title}`,
-      prompt: buildFramePrompt(scene, outfit, pose.description),
-      status: 'loading',
-    }));
-    setGeneratedImages(initialImages);
-    setLastSet({ sceneKey: selectedScene, outfitKey: selectedOutfit, demoMode: false });
-
-    const results = await Promise.all(initialImages.map((imageState) => processSingleGeneration(imageState)));
-    setGeneratedImages(results);
-    setIsGenerating(false);
-  }, [selectedScene, selectedOutfit, uploadedImage, demoMode, runDemoSet, processSingleGeneration, showMessage]);
+    setProgress(mode === 'face' ? 'Matching your face on the free GPU…' : 'Starting free concept queue…');
+    try {
+      if (mode === 'face') await generateFaceSet(selectedScene, selectedOutfit, controller.signal);
+      else await generateConceptSet(selectedScene, selectedOutfit, controller.signal);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        showMessage('Generation cancelled.', 'info');
+        setGeneratedImages((prev) =>
+          prev.map((img) =>
+            img.status === 'loading'
+              ? { ...img, status: 'error' as const, statusText: undefined, error: 'Cancelled. Retry this frame when ready.' }
+              : img,
+          ),
+        );
+      } else {
+        showMessage(error instanceof Error ? error.message : 'Generation failed.', 'error');
+      }
+    } finally {
+      abortRef.current = null;
+      setIsGenerating(false);
+      setProgress(null);
+    }
+  }, [selectedScene, selectedOutfit, mode, photo, consent, runPreviewSet, generateFaceSet, generateConceptSet, showMessage]);
 
   const handleRegenerateSingleImage = useCallback(
     async (id: number) => {
-      if (demoMode) {
+      const frame = imagesRef.current.find((img) => img.id === id);
+      if (!frame) return;
+      const setMode = lastSet?.mode ?? mode;
+
+      if (setMode === 'preview') {
         if (selectedScene && selectedOutfit) {
-          const fresh = createDemoImages(sceneOptions[selectedScene], outfitOptions[selectedOutfit], FRAME_COUNT);
-          setGeneratedImages((prev) => prev.map((img) => (img.id === id ? fresh[id - 1] : img)));
+          const fresh = createPreviewImages(sceneOptions[selectedScene], outfitOptions[selectedOutfit], FRAME_COUNT);
+          updateImage(id, { ...fresh[id - 1], id });
         }
         return;
       }
-      const imageToRegen = generatedImages.find((img) => img.id === id);
-      if (!imageToRegen || !imageToRegen.prompt) {
+      if (!frame.prompt) {
         showMessage('Cannot regenerate: no prompt found.', 'error');
         return;
       }
+      if (setMode === 'face' && (!photo || !consent)) {
+        showMessage('Upload your photo and tick the permission box to regenerate face-matched frames.', 'error');
+        return;
+      }
+
+      const controller = new AbortController();
+      abortRef.current = controller;
       setIsGenerating(true);
-      setGeneratedImages((prev) => prev.map((img) => (img.id === id ? { ...img, status: 'loading', url: null } : img)));
-      const result = await processSingleGeneration(imageToRegen);
-      setGeneratedImages((prev) => prev.map((img) => (img.id === id ? result : img)));
-      setIsGenerating(false);
+      const seed = Math.floor(Math.random() * 1_000_000_000);
+      updateImage(id, { status: 'loading', url: null, error: undefined, seed, statusText: 'Regenerating…' });
+      try {
+        if (setMode === 'face') {
+          setProgress(`Regenerating frame ${id} face-matched…`);
+          const { urls } = await generateFaceMatchedImages(
+            photo!,
+            frame.prompt,
+            seed,
+            1,
+            ({ message: progressMessage }) => {
+              setProgress(progressMessage);
+              updateImage(id, { statusText: progressMessage });
+            },
+            controller.signal,
+          );
+          updateImage(id, { url: urls[0], status: 'success', statusText: undefined });
+        } else {
+          setProgress(`Regenerating frame ${id} (concept only)…`);
+          const { url } = await generateConceptImage(
+            frame.prompt,
+            seed,
+            (secondsLeft) => updateImage(id, { statusText: `Free limit: retry in ${secondsLeft}s…` }),
+            controller.signal,
+          );
+          updateImage(id, { url, status: 'success', statusText: undefined });
+        }
+        showMessage(`Frame ${id} regenerated.`, 'success');
+      } catch (error) {
+        const errorMessage = controller.signal.aborted
+          ? 'Cancelled. Retry this frame when ready.'
+          : error instanceof Error
+            ? error.message
+            : 'Regeneration failed.';
+        updateImage(id, { status: 'error', statusText: undefined, error: errorMessage });
+        showMessage(errorMessage, controller.signal.aborted ? 'info' : 'error');
+      } finally {
+        abortRef.current = null;
+        setIsGenerating(false);
+        setProgress(null);
+      }
     },
-    [demoMode, selectedScene, selectedOutfit, generatedImages, processSingleGeneration, showMessage],
+    [lastSet, mode, selectedScene, selectedOutfit, photo, consent, updateImage, showMessage],
   );
 
   const handleDownloadContactSheet = useCallback(async () => {
@@ -275,16 +391,25 @@ const App: React.FC = () => {
     setIsBuildingSheet(true);
     try {
       const sceneLabel = selectedScene ? sceneOptions[selectedScene].description : 'Pre-Wedding Concepts';
-      const blob = await composeContactSheet(frames, demoMode ? `${sceneLabel} (DEMO)` : sceneLabel);
+      const suffix =
+        (lastSet?.mode ?? mode) === 'preview'
+          ? ' (PREVIEW)'
+          : (lastSet?.mode ?? mode) === 'concept'
+            ? ' (CONCEPT ONLY — faces not matched)'
+            : '';
+      const blob = await composeContactSheet(frames, `${sceneLabel}${suffix}`);
       downloadBlob(blob, contactSheetDownloadName(sceneLabel));
       showMessage('Contact sheet downloaded — all frames in one PNG.', 'success');
     } catch (error) {
       console.error('Contact sheet failed:', error);
-      showMessage('Contact sheet could not be built. Try downloading frames individually.', 'error');
+      showMessage(
+        'Contact sheet could not be built (a frame may be cross-origin). Try downloading frames individually.',
+        'error',
+      );
     } finally {
       setIsBuildingSheet(false);
     }
-  }, [generatedImages, selectedScene, demoMode, showMessage]);
+  }, [generatedImages, selectedScene, lastSet, mode, showMessage]);
 
   const handleSaveFavourite = useCallback(() => {
     if (!selectedScene || !selectedOutfit) return;
@@ -321,9 +446,9 @@ const App: React.FC = () => {
   );
 
   const handleDownloadBrief = useCallback(() => {
-    const set = lastSet ?? (selectedScene && selectedOutfit
-      ? { sceneKey: selectedScene, outfitKey: selectedOutfit, demoMode }
-      : null);
+    const set =
+      lastSet ??
+      (selectedScene && selectedOutfit ? { sceneKey: selectedScene, outfitKey: selectedOutfit, mode } : null);
     if (!set) {
       showMessage('Pick a scene and outfit first, then download the brief.', 'error');
       return;
@@ -333,13 +458,14 @@ const App: React.FC = () => {
       scene,
       outfit: outfitOptions[set.outfitKey],
       frames: generatedImages.map((img) => ({ title: img.title, prompt: img.prompt })),
-      demoMode: set.demoMode,
+      previewMode: set.mode === 'preview',
+      faceMatched: set.mode === 'face',
       date: new Date().toISOString().slice(0, 10),
     });
     const blob = new Blob([brief], { type: 'text/markdown;charset=utf-8' });
     downloadBlob(blob, conceptBriefDownloadName(scene.description));
     showMessage('Concept brief downloaded — share it with your photographer.', 'success');
-  }, [lastSet, selectedScene, selectedOutfit, demoMode, generatedImages, showMessage]);
+  }, [lastSet, selectedScene, selectedOutfit, mode, generatedImages, showMessage]);
 
   return (
     <div className="min-h-screen p-4 sm:p-8">
@@ -348,49 +474,30 @@ const App: React.FC = () => {
       {showPrompts && (
         <PromptModal
           images={generatedImages}
-          demoMode={lastSet?.demoMode ?? demoMode}
+          previewMode={(lastSet?.mode ?? mode) === 'preview'}
           onCopy={handleCopyPrompt}
           onClose={() => setShowPrompts(false)}
         />
       )}
       <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-3xl shadow-2xl border border-pink-100">
         <Header />
-        {!hasKey && !demoMode && (
-          <div
-            role="alert"
-            className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
-          >
-            <strong>No Gemini API key yet.</strong> Paste your own free key in the{' '}
-            <strong>Your Gemini API key</strong> panel below (it stays in this tab session only),
-            or{' '}
-            <button
-              type="button"
-              onClick={() => handleDemoModeChange(true)}
-              className="font-semibold underline underline-offset-2 hover:text-amber-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded"
-            >
-              explore in Demo mode
-            </button>{' '}
-            with placeholder concept cards, no key needed.
-          </div>
-        )}
         <main className="flex flex-col lg:flex-row gap-8">
           <InputPanel
-            onImageUpload={setUploadedImage}
+            onPhotoChange={setPhoto}
+            hasPhoto={photo !== null}
             selectedScene={selectedScene}
             onSceneChange={setSelectedScene}
             selectedOutfit={selectedOutfit}
             onOutfitChange={setSelectedOutfit}
             onGenerate={handleGeneratePhotoshoot}
+            onCancel={handleCancel}
             isGenerating={isGenerating}
-            uploadedImage={uploadedImage}
+            progress={progress}
             showMessage={showMessage}
-            demoMode={demoMode}
-            onDemoModeChange={handleDemoModeChange}
-            hasApiKey={hasKey}
-            hasEnvKey={hasEnvApiKey}
-            runtimeKeyMasked={runtimeKeyMasked}
-            onSaveApiKey={handleSaveApiKey}
-            onClearApiKey={handleClearApiKey}
+            mode={mode}
+            onModeChange={handleModeChange}
+            consent={consent}
+            onConsentChange={setConsent}
             favourites={favourites}
             currentIsFavourite={
               selectedScene !== '' && selectedOutfit !== '' && isFavourite(favourites, selectedScene, selectedOutfit)
@@ -404,13 +511,18 @@ const App: React.FC = () => {
             onRegenerate={handleRegenerateSingleImage}
             onPreview={setPreviewImageUrl}
             isGenerating={isGenerating}
-            demoMode={demoMode}
+            mode={lastSet?.mode ?? mode}
             onDownloadContactSheet={handleDownloadContactSheet}
             isBuildingSheet={isBuildingSheet}
             onViewPrompts={() => setShowPrompts(true)}
             onDownloadBrief={handleDownloadBrief}
           />
         </main>
+        <footer className="mt-8 text-center text-xs leading-relaxed text-gray-500">
+          100% free — no signup, no key, no payment. Face matching by free Hugging Face
+          Spaces (PuLID / PhotoMaker V2): main face matched, partner AI-generated, small
+          shared daily GPU quota. Concept-only frames by Pollinations: faces not matched.
+        </footer>
       </div>
     </div>
   );

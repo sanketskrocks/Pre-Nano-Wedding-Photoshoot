@@ -1,9 +1,14 @@
 import type { Outfit, Scene } from '../types';
 
 /**
- * Prompt construction for one photoshoot set. Extracted from App.tsx so the
- * exact wording that locks scene/outfit/lighting across all four frames is
- * unit-tested (tests/prompt.test.ts) and reviewable in one place.
+ * Prompt construction for one photoshoot set (unit-tested).
+ *
+ * Face-matched mode sends the prompt with the uploaded photo to a free
+ * identity model (PuLID / PhotoMaker), which preserves ONE identity —
+ * the largest/clearest face. Concept-only mode sends the same prompt to
+ * a free text-to-image generator with no photo, so faces are generic
+ * AI-generated people. Prompts therefore describe the couple generically
+ * and never claim an uploaded identity the text model cannot see.
  */
 
 export interface PosePick {
@@ -12,11 +17,6 @@ export interface PosePick {
   index: number;
 }
 
-/**
- * Pick `count` distinct poses from a scene. When the scene has fewer poses
- * than requested, poses repeat only after every pose has been used once.
- * `random` is injectable so tests are deterministic.
- */
 export function pickPoses(
   scene: Scene,
   count: number,
@@ -42,26 +42,57 @@ export function pickPoses(
   return picks;
 }
 
-/** Short human title for a pose direction (text before the first colon). */
 export function poseTitle(description: string): string {
   const title = description.split(':')[0].trim();
   return title.length > 0 ? title : 'Photoshoot frame';
 }
 
+/** Strip markdown emphasis from catalogue copy for image-model prompts. */
+export function stripMarkdown(text: string): string {
+  return text.replace(/\*\*/g, '').replace(/\s+/g, ' ').trim();
+}
+
 /**
- * The shared instruction block for a set. This is what keeps colour tone,
- * mood, lighting and outfit identical across all four frames.
+ * Shared instruction block for a set: consistent colour tone, mood,
+ * lighting, scene and outfit across all frames. Plain text, concise —
+ * free generators work best with direct photographic description.
  */
 export function buildSetInstructions(scene: Scene, outfit: Outfit): string {
   return [
-    '**PHOTO MANDATE (Cinematic Quality):** Generate a cohesive photoshoot collection. The emotional tone must be **lively, sweet, romantic, and intensely candid**, capturing genuine joy and deep connection. The style must mimic **cinematic storytelling** and **top fashion influencers**. Ensure the images look like professional, top-tier pre-wedding photos with dynamic action and genuine feeling.',
-    `**CRITICAL LOCK (Same Filter/Light/Mood):** The color tone, mood, filter, and cinematic lighting setup (based on the selected style: **${scene.styleLock}**) must be **ABSOLUTELY IDENTICAL and LOCKED** across all four images, simulating a single photographer's session with fixed camera settings (premium full-frame sensor, 85mm prime lens).`,
-    `**SCENE:** ${scene.scene}`,
-    `**OUTFIT (MUST BE IDENTICAL IN ALL SHOTS):** ${outfit.description}.`,
+    'Photorealistic vertical 9:16 pre-wedding photograph of a happy young couple, ' +
+      'lively, sweet, romantic and candid, genuine joy and deep connection, ' +
+      'cinematic storytelling, professional top-tier pre-wedding photography, ' +
+      'faces clear and in focus, natural anatomy and hands.',
+    `Consistent colour tone, mood, filter and cinematic lighting across the set: ${stripMarkdown(scene.styleLock)}`,
+    `Scene: ${stripMarkdown(scene.scene)}`,
+    `Outfit, identical in every frame: ${stripMarkdown(outfit.description)}`,
   ].join('\n');
 }
 
 /** Full prompt for one frame: shared set instructions + this frame's pose. */
 export function buildFramePrompt(scene: Scene, outfit: Outfit, poseDescription: string): string {
-  return `${buildSetInstructions(scene, outfit)}\nThe couple is having a pre-wedding photoshoot. Create a photorealistic 9:16 image that captures: ${poseDescription}`;
+  return `${buildSetInstructions(scene, outfit)}\nPose: ${stripMarkdown(poseDescription)}`;
+}
+
+/**
+ * One prompt for a whole face-matched set. PuLID returns up to 4 samples
+ * from a single call (one anonymous GPU run), so the prompt asks for
+ * varied candid poses across the variations instead of one fixed pose.
+ */
+export function buildIdentitySetPrompt(scene: Scene, outfit: Outfit, poses: PosePick[]): string {
+  const poseList = poses.map((pose) => stripMarkdown(pose.description)).join('; ');
+  return (
+    `${buildSetInstructions(scene, outfit)}\n` +
+    'The main person keeps the exact face identity from the reference photo. ' +
+    `Varied candid poses across the variations, such as: ${poseList}.`
+  );
+}
+
+/**
+ * PhotoMaker needs the class word + trigger "img" for identity
+ * conditioning. We cannot know the main person's gender from the photo,
+ * so use the neutral class word "person img".
+ */
+export function buildPhotoMakerPrompt(prompt: string): string {
+  return `a person img, ${prompt}`;
 }

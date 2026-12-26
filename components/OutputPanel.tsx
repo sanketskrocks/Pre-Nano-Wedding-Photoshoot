@@ -1,7 +1,7 @@
 import React from 'react';
 import { ImageGrid } from './ImageGrid';
 import { Spinner } from './Spinner';
-import { GeneratedImage } from '../types';
+import { GeneratedImage, GenerationMode } from '../types';
 import { Icon } from './Icon';
 
 interface OutputPanelProps {
@@ -9,20 +9,22 @@ interface OutputPanelProps {
   onRegenerate: (id: number) => void;
   onPreview: (url: string) => void;
   isGenerating: boolean;
-  demoMode: boolean;
+  mode: GenerationMode;
   onDownloadContactSheet: () => void;
   isBuildingSheet: boolean;
   onViewPrompts: () => void;
   onDownloadBrief: () => void;
 }
 
-const Placeholder: React.FC<{ demoMode: boolean }> = ({ demoMode }) => (
+const Placeholder: React.FC<{ mode: GenerationMode }> = ({ mode }) => (
   <div className="text-gray-500 text-center flex-grow flex flex-col justify-center items-center h-full">
     <Icon name="camera" className="mx-auto mb-2 h-10 w-10" />
     <p>
-      {demoMode
-        ? 'Your demo concept set will appear here — pick a scene and outfit, then generate.'
-        : 'Your 4 AI generated images will appear here.'}
+      {mode === 'preview'
+        ? 'Your instant preview set will appear here — pick a scene and outfit, then generate.'
+        : mode === 'concept'
+          ? 'Your 4 concept frames will appear here. Faces are generic AI people, not matched to your photo.'
+          : 'Your 4 face-matched frames will appear here — main face matched to your photo, free.'}
     </p>
   </div>
 );
@@ -32,7 +34,7 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
   onRegenerate,
   onPreview,
   isGenerating,
-  demoMode,
+  mode,
   onDownloadContactSheet,
   isBuildingSheet,
   onViewPrompts,
@@ -47,15 +49,13 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
     >
       <div className="flex items-center justify-center gap-3 mb-6">
         <h2 className="text-xl font-semibold text-white text-center">Output Results</h2>
-        {demoMode && (
-          <span className="rounded-full bg-pink-600 px-2.5 py-0.5 text-xs font-bold tracking-widest text-white">
-            DEMO
-          </span>
-        )}
+        <span className="rounded-full bg-pink-600 px-2.5 py-0.5 text-xs font-bold tracking-widest text-white">
+          {mode === 'face' ? 'FACE-MATCHED · FREE' : mode === 'concept' ? 'CONCEPT ONLY' : 'PREVIEW'}
+        </span>
       </div>
       <div className="flex-grow flex flex-col">
         {images.length === 0 ? (
-          <Placeholder demoMode={demoMode} />
+          <Placeholder mode={mode} />
         ) : (
           <ImageGrid
             images={images}
@@ -86,6 +86,13 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
             <span>Concept brief (.md)</span>
           </button>
         </div>
+      )}
+      {images.length > 0 && mode !== 'preview' && (
+        <p className="mt-4 text-center text-[11px] leading-relaxed text-gray-400">
+          {mode === 'face'
+            ? 'Face matching by free Hugging Face Spaces (PuLID / PhotoMaker V2). Main face matched; partner AI-generated.'
+            : 'Concept frames by Pollinations (free). Faces are generic AI people — not matched to your photo.'}
+        </p>
       )}
       {successCount > 0 && (
         <button

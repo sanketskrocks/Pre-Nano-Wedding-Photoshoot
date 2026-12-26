@@ -1,6 +1,6 @@
 {
   "name": "pre-nano-wedding-photoshoot",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,6 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@google/genai": "^3.12.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },
@@ -23,7 +22,7 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0"
   },
-  "description": "Open-source AI pre-wedding photoshoot concept generator: one couple reference photo, curated scenes and outfits, four cohesive cinematic 9:16 concept frames.",
+  "description": "Open-source AI pre-wedding photoshoot concept generator: free face-matched frames from one photo (no signup, key or payment), curated scenes and outfits, four cinematic 9:16 frames.",
   "license": "MIT",
   "author": "sanketskrocks",
   "homepage": "https://sanketskrocks.github.io/Pre-Nano-Wedding-Photoshoot/",
@@ -39,12 +38,15 @@
     "pre-wedding",
     "photoshoot",
     "image-generation",
-    "gemini",
+    "face-matching",
     "react",
     "typescript",
     "vite",
     "photography",
-    "wedding"
+    "wedding",
+    "pollinations",
+    "pulid",
+    "free"
   ],
   "engines": {
     "node": ">=20"

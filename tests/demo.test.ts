@@ -1,30 +1,29 @@
 import { describe, expect, it } from 'vitest';
-import { createDemoImages, demoCardDataUri, wrapText } from '../lib/demo';
-import { isApiKeyConfigured } from '../services/geminiService';
+import { createPreviewImages, previewCardDataUri, wrapText } from '../lib/demo';
 import { outfitOptions, sceneOptions } from '../constants';
 
 const scene = sceneOptions.mountainSunset;
 const outfit = outfitOptions.elegantBoho;
 
-describe('demo mode', () => {
-  it('creates a full labelled set with no API key or photo', () => {
-    const images = createDemoImages(scene, outfit, 4, () => 0);
+describe('instant preview', () => {
+  it('creates a full labelled set instantly, no generation', () => {
+    const images = createPreviewImages(scene, outfit, 4, () => 0);
     expect(images).toHaveLength(4);
     for (const [i, image] of images.entries()) {
       expect(image.id).toBe(i + 1);
       expect(image.status).toBe('success');
       expect(image.prompt).toContain(scene.scene);
-      expect(image.prompt).toContain(outfit.description);
+      expect(image.prompt).toContain(outfit.description.replace(/\*\*/g, ''));
       expect(image.url).toMatch(/^data:image\/svg\+xml/);
       const svg = decodeURIComponent(image.url!.split(',')[1]);
-      expect(svg).toContain('DEMO');
+      expect(svg).toContain('PREVIEW');
       expect(svg).toContain('Placeholder concept card');
-      expect(svg).toContain('Add a Gemini API key for real AI frames');
+      expect(svg).toContain('Free face-matched generation: no key, no payment');
     }
   });
 
   it('escapes XML in card text', () => {
-    const uri = demoCardDataUri({
+    const uri = previewCardDataUri({
       sceneDescription: 'A <b>bold</b> & "quoted" scene',
       outfitName: 'Silk & Satin',
       poseTitle: 'Kiss <now>',
@@ -52,14 +51,3 @@ describe('wrapText', () => {
   });
 });
 
-describe('isApiKeyConfigured', () => {
-  it('treats missing or blank keys as not configured', () => {
-    expect(isApiKeyConfigured(undefined)).toBe(false);
-    expect(isApiKeyConfigured('')).toBe(false);
-    expect(isApiKeyConfigured('   ')).toBe(false);
-  });
-
-  it('accepts a non-empty key', () => {
-    expect(isApiKeyConfigured('test-key-value')).toBe(true);
-  });
-});

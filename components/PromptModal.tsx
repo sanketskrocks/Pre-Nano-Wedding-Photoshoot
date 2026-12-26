@@ -4,16 +4,16 @@ import { Icon } from './Icon';
 
 interface PromptModalProps {
   images: GeneratedImage[];
-  demoMode: boolean;
+  previewMode: boolean;
   onCopy: (text: string, label: string) => void;
   onClose: () => void;
 }
 
 /**
  * Prompt transparency: view and copy the exact prompt behind every frame.
- * Works identically in Demo mode (demo frames carry the real prompt).
+ * Works identically in preview mode (preview frames carry the real prompt).
  */
-export const PromptModal: React.FC<PromptModalProps> = ({ images, demoMode, onCopy, onClose }) => {
+export const PromptModal: React.FC<PromptModalProps> = ({ images, previewMode, onCopy, onClose }) => {
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const withPrompts = images.filter((img) => img.prompt);
 
@@ -49,7 +49,7 @@ export const PromptModal: React.FC<PromptModalProps> = ({ images, demoMode, onCo
       >
         <div className="flex items-start justify-between gap-4 mb-2">
           <h2 id="promptModalTitle" className="text-lg font-bold text-gray-900">
-            Frame prompts{demoMode ? ' (DEMO set)' : ''}
+            Frame prompts{previewMode ? ' (PREVIEW set)' : ''}
           </h2>
           <button
             type="button"

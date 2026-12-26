@@ -1,9 +1,7 @@
 import { sceneOptions, outfitOptions } from './constants';
 
-export interface UploadedImage {
-  base64: string;
-  mimeType: string;
-}
+/** Generation modes. Face-matched is the default and the point of the app. */
+export type GenerationMode = 'face' | 'concept' | 'preview';
 
 export interface GeneratedImage {
   id: number;
@@ -11,6 +9,11 @@ export interface GeneratedImage {
   title: string;
   prompt: string | null;
   status: 'idle' | 'loading' | 'success' | 'error';
+  /** Live progress line while loading (queue position, countdown, …). */
+  statusText?: string;
+  /** User-facing error message when status is 'error'. */
+  error?: string;
+  seed?: number;
 }
 
 export interface Message {

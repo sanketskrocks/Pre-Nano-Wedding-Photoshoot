@@ -2,13 +2,13 @@ import type { GeneratedImage, Outfit, Scene } from '../types';
 import { buildFramePrompt, pickPoses } from './prompt';
 
 /**
- * Demo mode: lets anyone explore the full UI — scene/outfit selection,
- * the four-frame set, preview, downloads and the contact sheet — with no
- * API key and no photo upload.
+ * Instant preview: lets anyone explore the full UI — scene/outfit
+ * selection, the four-frame set, preview, downloads and the contact
+ * sheet — instantly, with no generation at all.
  *
- * Demo frames are clearly labelled placeholder concept cards rendered as
- * inline SVG. They are never presented as AI generations: every card says
- * DEMO and explains that a Gemini API key produces real frames.
+ * Preview frames are clearly labelled placeholder concept cards rendered
+ * as inline SVG. They are never presented as AI generations: every card
+ * says PREVIEW and points to the free face-matched generator.
  */
 
 const GRADIENTS: Array<[string, string]> = [
@@ -45,7 +45,7 @@ export function wrapText(text: string, maxChars: number): string[] {
   return lines;
 }
 
-export interface DemoCardInput {
+export interface PreviewCardInput {
   sceneDescription: string;
   outfitName: string;
   poseTitle: string;
@@ -53,7 +53,7 @@ export interface DemoCardInput {
 }
 
 /** One labelled DEMO placeholder card as an SVG data URI (9:16, 540x960). */
-export function demoCardDataUri({ sceneDescription, outfitName, poseTitle, frameNumber }: DemoCardInput): string {
+export function previewCardDataUri({ sceneDescription, outfitName, poseTitle, frameNumber }: PreviewCardInput): string {
   const [from, to] = GRADIENTS[(frameNumber - 1) % GRADIENTS.length];
   const poseLines = wrapText(poseTitle, 26).slice(0, 4);
   const sceneLines = wrapText(sceneDescription, 34).slice(0, 2);
@@ -72,12 +72,12 @@ export function demoCardDataUri({ sceneDescription, outfitName, poseTitle, frame
     '<rect width="540" height="960" fill="url(#g)"/>',
     '<circle cx="270" cy="300" r="86" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>',
     '<circle cx="270" cy="300" r="34" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>',
-    `<text x="270" y="120" font-size="30" font-weight="800" letter-spacing="8" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">DEMO</text>`,
+    `<text x="270" y="120" font-size="30" font-weight="800" letter-spacing="8" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">PREVIEW</text>`,
     `<text x="270" y="162" font-size="21" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Placeholder concept card ${frameNumber} of 4</text>`,
     poseText,
     sceneText,
     `<text x="270" y="800" font-size="24" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Outfit: ${escapeXml(outfitName)}</text>`,
-    '<text x="270" y="884" font-size="20" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Add a Gemini API key for real AI frames</text>',
+    '<text x="270" y="884" font-size="20" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Free face-matched generation: no key, no payment</text>',
     '</svg>',
   ].join('');
 
@@ -85,10 +85,9 @@ export function demoCardDataUri({ sceneDescription, outfitName, poseTitle, frame
 }
 
 /**
- * Build a full demo set for a scene/outfit, in the same shape the real
- * generator produces, so preview/download/contact-sheet all work unchanged.
+ * Build a full preview set for a scene/outfit, in the same shape the generators produce, so preview/download/contact-sheet all work unchanged.
  */
-export function createDemoImages(
+export function createPreviewImages(
   scene: Scene,
   outfit: Outfit,
   count = 4,
@@ -96,7 +95,7 @@ export function createDemoImages(
 ): GeneratedImage[] {
   return pickPoses(scene, count, random).map((pose, i) => ({
     id: i + 1,
-    url: demoCardDataUri({
+    url: previewCardDataUri({
       sceneDescription: scene.description,
       outfitName: outfit.name,
       poseTitle: pose.title,
@@ -104,7 +103,7 @@ export function createDemoImages(
     }),
     title: `${i + 1}. ${pose.title}`,
     // Carry the real prompt so prompt transparency and the concept brief
-    // work identically in Demo mode.
+    // work identically in preview mode.
     prompt: buildFramePrompt(scene, outfit, pose.description),
     status: 'success' as const,
   }));

@@ -13,9 +13,9 @@ const frames = scene.poseFocus.map((pose, i) => ({
 
 describe('concept brief', () => {
   it('contains scene, outfit, style lock, shot list and prompts', () => {
-    const brief = buildConceptBrief({ scene, outfit, frames, demoMode: false, date: '2026-12-26' });
+    const brief = buildConceptBrief({ scene, outfit, frames, previewMode: false, date: '2026-12-26' });
     expect(brief).toContain('# Pre-Wedding Concept Brief');
-    expect(brief).not.toContain('(DEMO)');
+    expect(brief).not.toContain('(PREVIEW)');
     expect(brief).toContain(scene.description);
     expect(brief).toContain(scene.scene);
     expect(brief).toContain(outfit.name);
@@ -27,14 +27,15 @@ describe('concept brief', () => {
     expect(brief).toContain('2026-12-26');
   });
 
-  it('labels demo briefs clearly', () => {
-    const brief = buildConceptBrief({ scene, outfit, frames, demoMode: true, date: '2026-12-26' });
-    expect(brief).toContain('# Pre-Wedding Concept Brief (DEMO)');
+  it('labels preview briefs clearly', () => {
+    const brief = buildConceptBrief({ scene, outfit, frames, previewMode: true, date: '2026-12-26' });
+    expect(brief).toContain('# Pre-Wedding Concept Brief (PREVIEW)');
     expect(brief).toContain('placeholder concept cards, not AI generations');
+    expect(brief).toContain('free face-matched generator');
   });
 
   it('handles an empty set honestly', () => {
-    const brief = buildConceptBrief({ scene, outfit, frames: [], demoMode: false, date: '2026-12-26' });
+    const brief = buildConceptBrief({ scene, outfit, frames: [], previewMode: false, date: '2026-12-26' });
     expect(brief).toContain('No frames generated yet');
     expect(brief).not.toContain('## Full frame prompts');
   });
@@ -55,5 +56,19 @@ describe('indian regional scene pack', () => {
     }
     expect(Object.keys(sceneOptions)).toHaveLength(24);
     expect(Object.keys(outfitOptions)).toHaveLength(21);
+  });
+});
+
+describe('brief honesty labels', () => {
+  it('states main-face-only matching for face-matched sets', () => {
+    const brief = buildConceptBrief({ scene, outfit, frames, previewMode: false, faceMatched: true, date: '2026-12-26' });
+    expect(brief).toContain("main person's face identity");
+    expect(brief).toContain('partner');
+  });
+
+  it('states faces are not matched for concept-only sets', () => {
+    const brief = buildConceptBrief({ scene, outfit, frames, previewMode: false, faceMatched: false, date: '2026-12-26' });
+    expect(brief).toContain('do');
+    expect(brief).toContain('NOT match any uploaded photo');
   });
 });

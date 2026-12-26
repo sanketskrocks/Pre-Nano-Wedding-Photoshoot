@@ -13,10 +13,12 @@ Thanks for helping improve Pre-Nano Wedding Photoshoot.
 
 ```bash
 npm install
-cp .env.example .env.local
-# Set GEMINI_API_KEY in .env.local
 npm run dev
 ```
+
+No keys or environment setup: generation uses free public services
+(PuLID / PhotoMaker V2 Spaces for face matching, Pollinations for
+concept-only frames).
 
 ## Pull requests
 
@@ -25,8 +27,8 @@ npm run dev
 3. Run `npm run typecheck` and `npm run build`.
 4. Describe what changed, why, and how you tested it. Add screenshots for UI
    changes.
-5. Do not commit API keys, `.env` files, or photos of real people without
-   their consent.
+5. Do not commit secrets, `.env` files, or photos of real people without
+   their consent. Never present concept-only frames as face-matched.
 
 ## Scene and outfit packs
 
