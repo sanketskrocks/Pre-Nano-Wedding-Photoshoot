@@ -1,9 +1,14 @@
 /**
- * Preset-card art direction: each scene gets a cinematic CSS gradient
- * (no external images, so cards work offline and on GitHub Pages) plus a
- * short category label, the way modern generators present style presets.
+ * Preset-card art direction: each scene gets a real AI-generated sample
+ * reference thumbnail (embedded base64 JPEG in lib/sceneImages/<key>.ts,
+ * lazy-loaded per card; see docs/SCENE-REFERENCES.md for prompts/seeds
+ * and why thumbnails ship as text modules) so users can see the result
+ * they are choosing, layered over a cinematic CSS gradient that remains
+ * the fallback while loading, if the image fails, or offline.
  * Pure data + lookup, unit-tested for full catalogue coverage.
  */
+
+import { SCENE_IMAGE_LOADERS } from './sceneImages';
 
 export interface SceneArt {
   category: string;
@@ -44,6 +49,28 @@ const FALLBACK: SceneArt = art('Scene', 'linear-gradient(160deg,#2a2a2e,#55504a)
 
 export function sceneArt(key: string): SceneArt {
   return SCENE_ART[key] ?? FALLBACK;
+}
+
+const referenceCache = new Map<string, Promise<string | null>>();
+
+/**
+ * Sample reference thumbnail for a scene preset, as an embedded
+ * `data:image/jpeg` URI. Each thumbnail is its own lazily-imported
+ * module/chunk, so nothing is fetched until a card asks for it and
+ * the initial bundle stays light; results are cached per scene.
+ * These are AI-generated indicative previews (labelled "Sample
+ * preview" in the UI), never user results. Unknown keys and load
+ * failures resolve to null (gradient-only card).
+ */
+export function sceneReference(key: string): Promise<string | null> {
+  const loader = SCENE_IMAGE_LOADERS[key];
+  if (!loader || !SCENE_ART[key]) return Promise.resolve(null);
+  let pending = referenceCache.get(key);
+  if (!pending) {
+    pending = loader().catch(() => null);
+    referenceCache.set(key, pending);
+  }
+  return pending;
 }
 
 /** Short display title: text before the colon in the catalogue description. */

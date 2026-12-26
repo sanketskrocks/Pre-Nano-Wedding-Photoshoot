@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.0] - 2026-12-26
+
+### Added
+
+- **Scene preset reference images.** Every one of the 24 scene preset
+  cards now shows a real AI-generated sample thumbnail of that scene
+  (Indian couple, scene-accurate light/location/wardrobe) so users can
+  see the result they are choosing before generating, with a larger
+  preview in the selected scene's detail box. Thumbnails are clearly
+  labelled "Sample preview" — indicative only, never user results;
+  your frames are generated from your photo. Images are embedded as
+  per-scene base64 data-URI modules (`lib/sceneImages/`, 480×360
+  JPEG, one lazily-imported chunk per preset card so the initial
+  bundle stays light) — embedded as text because the release
+  pipeline pushes UTF-8 snapshots only and cannot push binary
+  assets — with the previous CSS gradient as fallback while loading,
+  if an image fails, or offline. Prompts and seeds are recorded in
+  `docs/SCENE-REFERENCES.md` for transparency and reproducibility.
+
 ## [0.8.0] - 2026-12-26
 
 ### Changed
