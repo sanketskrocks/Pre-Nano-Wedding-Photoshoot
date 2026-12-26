@@ -39,7 +39,7 @@ real frames with your main face preserved, and exports the same way.*
   photorealism block and anti-waxy negative, after the earlier SDXL
   engine was rejected for plastic-looking skin.
 
-## Scene preset previews (v0.9.0)
+## Scene preset previews (v0.9.1)
 
 Each of the 24 scene preset cards carries a real sample reference
 thumbnail — an AI-generated Indian-couple frame in that scene's light,
@@ -51,7 +51,7 @@ outfit. Thumbnails ship embedded with the app as per-scene
 base64 data-URI modules (`lib/sceneImages/`, lazy-loaded when a card
 nears the viewport so the initial bundle stays light, gradient
 fallback while loading/offline) — embedded as text because the
-release pipeline pushes UTF-8 snapshots only; generation prompts and seeds are listed in
+release pipeline pushes UTF-8 snapshots only; provenance is listed in
 [`docs/SCENE-REFERENCES.md`](docs/SCENE-REFERENCES.md).
 
 ## Studio interface (v0.8.0)

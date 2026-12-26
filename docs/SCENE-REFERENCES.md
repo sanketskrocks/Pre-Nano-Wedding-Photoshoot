@@ -7,14 +7,26 @@ location and wardrobe direction they are choosing. These are indicative
 previews only — **not user results** and not a promise of an identical
 frame. Your frames are generated from your photo, scene and outfit.
 
-Generated 2026-12-26 with free, no-key services: Pollinations Classic
-(`image.pollinations.ai`, 768×576) for 23 scenes, and the FLUX.1-schnell
-Hugging Face Space for `sangeetNight` after Pollinations repeatedly timed
-out. No stock photography, no hotlinking, no real people's photos. The
-bottom watermark band of Pollinations outputs was cropped during
-optimisation; provenance is recorded here instead. Regenerate any
-thumbnail from its prompt + seed below (exact output may vary as the
-free services change models).
+## Provenance (v0.9.1)
+
+The current thumbnails were generated on 2026-12-26 with Muse's image
+generation at the maintainer's direction, after the first set of
+free-service thumbnails (v0.9.0, Pollinations Classic / FLUX.1-schnell)
+was judged too artificial-looking. The 24 scenes were generated as four
+photorealistic 3×2 contact sheets (a consistent young Indian couple,
+scene-accurate light, location and wardrobe per cell), each cell was
+cropped (dividers trimmed, 4:3, 480×360 JPEG quality 82) and embedded
+as its scene's data-URI module. No stock photography, no hotlinking, no
+real people's photos — the couple is AI-generated.
+
+Sheet → scene mapping (cells left-to-right, top row then bottom row):
+
+| Sheet | Scenes |
+|---|---|
+| 1 | `cinematicTwilightSparkles`, `pinkFlowerCandid`, `sareeKurtaModern`, `nightSparklesFlash`, `blackAndWhiteStudio`, `mistyMornLake` |
+| 2 | `mountainSunset`, `goldenFieldModern`, `dawnBeachMoody`, `tuscanVineyardPastel`, `redwoodForestAdventure`, `kyotoCherry` |
+| 3 | `urbanLoftMinimal`, `minimalistFilm`, `modernUrban`, `bollywoodRoyaltyPastel`, `luxurySnow`, `rainParis` |
+| 4 | `artDecoBar`, `haldiMorning`, `mehndiGarden`, `sangeetNight`, `templeEditorial`, `palaceEditorialDaylight` |
 
 Thumbnails are embedded as text modules rather than binary
 `public/scenes/*.jpg` assets because the maintainer's release pipeline
@@ -22,37 +34,7 @@ pushes UTF-8 snapshots only — binary files cannot be pushed through
 it. Embedding also means the previews work identically on GitHub
 Pages subpaths and offline. Each scene is a separate module loaded
 via dynamic import when its preset card nears the viewport, so the
-initial bundle carries none of the ~730 KB of image data; the CSS
+initial bundle carries none of the image data; the CSS
 gradient remains the loading/failure fallback. To regenerate a
 thumbnail, replace the base64 payload in its module (keep it a
-480×360 JPEG, ideally under ~35 KB) and update its row below.
-
-| Scene | Seed | Source | Prompt |
-|---|---|---|---|
-| `cinematicTwilightSparkles` | 1000 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, at twilight on a hilltop holding lit sparklers, deep blue dusk sky, warm sparkler glow on faces, distant city lights bokeh, elegant evening outfits |
-| `pinkFlowerCandid` | 1017 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, walking hand in hand through a lush green meadow with small pink flowers, bright airy daylight, pastel outfits, laughing |
-| `sareeKurtaModern` | 1034 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, in black saree and black kurta before minimalist modern architecture at golden hour, clean concrete lines, warm side light, editorial pose |
-| `nightSparklesFlash` | 1051 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, at pitch dark night in an open field lit by direct camera flash and sparkler light trails, deep black background, dramatic contrast, dark formal outfits |
-| `blackAndWhiteStudio` | 1068 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, black and white studio portrait against clean architectural backdrop, high contrast monochrome, sculpted side light, elegant dark outfits, close embrace |
-| `mistyMornLake` | 1085 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, sitting on a wooden dock by a misty lake at dawn sharing a blanket, soft diffused morning light, calm pastel tones, cozy knitwear |
-| `mountainSunset` | 1102 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, on a grassy mountain slope at sunset, epic wide valley view behind, dramatic golden light, flowing dress twirl, laughing |
-| `goldenFieldModern` | 1119 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, in a golden wheat field at low sun, warm backlight through wheat, candid laughter, soft yellow linen outfits |
-| `dawnBeachMoody` | 1136 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, walking hand in hand on a black sand beach, moody overcast sky, waves behind, dramatic coastal light, rust and cream outfits |
-| `tuscanVineyardPastel` | 1153 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, between rows of a sun-drenched Tuscan vineyard, rustic estate behind, bright natural light, pastel summer outfits, holding hands |
-| `redwoodForestAdventure` | 1170 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, on a mossy trail among giant redwood trees, dappled sunlight and light fog, earth-tone adventure jackets, looking back smiling |
-| `kyotoCherry` | 1187 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, beneath pink cherry blossom branches in Kyoto, petals falling in air, soft spring light, pastel kimono-inspired outfits, laughing |
-| `urbanLoftMinimal` | 1204 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, inside a bright minimalist loft with huge windows and sheer curtains, seated on a simple sofa, natural window light, neutral chic outfits |
-| `minimalistFilm` | 1221 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, in a sun-drenched minimalist museum hall, neutral wood and concrete, long shadows, quiet intimate embrace, muted elegant outfits |
-| `modernUrban` | 1238 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, on a modern city rooftop at blue hour, glittering skyline bokeh behind, cinematic city glow, fusion formal outfits, holding glasses |
-| `bollywoodRoyaltyPastel` | 1255 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, before a majestic carved palace door in Rajasthan, soft pastel daylight, pastel pink lehenga and white sherwani, regal editorial pose |
-| `luxurySnow` | 1272 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, standing hand in hand in fresh snow on a mountain peak at golden hour, dramatic clouds, navy and black luxury winter jackets and scarves |
-| `rainParis` | 1289 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, dancing under a large umbrella on a wet cobblestone Paris street at twilight, glistening pavement, warm street lights, trench coats |
-| `artDecoBar` | 2206 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, a man and a woman seated at a vintage art deco cocktail bar counter with brass lamps and bottles behind, deep green and gold geometric decor, low warm light, 1930s glam outfits, smiling at camera |
-| `haldiMorning` | 3023 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, wide shot of a groom and bride in yellow outfits sitting outdoors at haldi ceremony, faces and hands covered in yellow turmeric paste, marigold flower garlands hanging above, brass bowls of turmeric in front, bright morning sunlight |
-| `mehndiGarden` | 3040 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, wide shot of a groom in green kurta and bride in pink lehenga sitting on colourful cushions at an outdoor mehndi function, bride raising both henna-decorated hands, pink green and orange drapes and marigold garlands behind them, daylight |
-| `sangeetNight` | 1857 | FLUX.1-schnell Hugging Face Space (Pollinations timed out repeatedly) | candid pre-wedding photograph of a young Indian couple dancing at a sangeet night under warm string lights, fairy light bokeh, sequinned festive outfits, mid-twirl laughter, both faces toward camera, natural skin texture, true-to-life colour, 50mm lens, photorealistic, no text |
-| `templeEditorial` | 1374 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, on wide carved stone temple steps in soft morning light, stone pillars and marigold offerings, incense haze, traditional silk outfits, serene smiles |
-| `palaceEditorialDaylight` | 1391 | Pollinations Classic | candid pre-wedding photograph of a young Indian couple, both faces toward camera, natural skin texture, true-to-life restrained colour, shot on full-frame camera 50mm lens f/2.8, sharp focus, photorealistic, no text, framed in an arched jharokha window of a heritage palace, painted fresco walls, sunlit courtyard, jewel-tone royal outfits, editorial portrait |
-
-Weak first attempts for `mehndiGarden`, `haldiMorning` and `artDecoBar`
-were regenerated with stronger scene prompts and new seeds (recorded above).
+480×360 JPEG, ideally under ~50 KB) and update this file.

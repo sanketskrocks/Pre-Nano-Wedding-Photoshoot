@@ -3,6 +3,18 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.1] - 2026-12-26
+
+### Changed
+
+- **Scene preset thumbnails replaced with realistic references.** The
+  first sample previews (free-service generations) looked artificial,
+  so all 24 were regenerated as photorealistic contact sheets with
+  Muse's image generation at the maintainer's direction, cropped to
+  480×360 JPEGs and re-embedded as the same per-scene lazy data-URI
+  modules. Same "Sample preview" labelling — indicative only, never
+  user results. Provenance in `docs/SCENE-REFERENCES.md`.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added
