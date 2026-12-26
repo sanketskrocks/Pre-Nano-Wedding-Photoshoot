@@ -17,8 +17,10 @@ generic stock references.
 
 **▶ Live demo: https://sanketskrocks.github.io/Pre-Nano-Wedding-Photoshoot/**
 — opens in Demo mode (placeholder concept cards, no API key, nothing leaves
-your browser). Real generation is bring-your-own-key and best run locally:
-a key used in a public page can be seen by anyone who loads it.
+your browser). To generate real frames right there, paste your own free
+Gemini API key into the app: it stays in your browser tab session only
+(sessionStorage, cleared when the tab closes) and is sent nowhere except
+Google's Gemini API. No key is included in this site or repository.
 
 ![Demo-mode contact sheet: four clearly labelled DEMO placeholder concept cards for a cinematic twilight sparkler scene](docs/demo-contact-sheet.svg)
 
@@ -53,6 +55,10 @@ look before booking locations, outfits and crew.
   prompts) a photographer can shoot from; labelled DEMO for demo sets
 - **Favourites** — save scene+outfit combinations locally, re-apply in one tap
 - Full-screen preview, keyboard accessible (Escape to close)
+- **Bring your own key in the browser** — paste a free Gemini API key on
+  the live demo to generate real frames; kept in sessionStorage for the
+  tab session only, never stored permanently or sent anywhere except
+  Google's API
 - Friendly setup guidance when no API key is configured
 - Unit-tested prompt construction, layout maths and demo generation
 
@@ -75,7 +81,16 @@ preview frames, and download the contact sheet. Or open
 
 ### Generate real frames (bring your own key)
 
-Prerequisites: Node.js 20+ and a [Gemini API key](https://aistudio.google.com/apikey).
+Get a free [Gemini API key](https://aistudio.google.com/apikey), then either:
+
+**On the live demo** — open the
+[live demo](https://sanketskrocks.github.io/Pre-Nano-Wedding-Photoshoot/),
+paste your key into the **Your Gemini API key** panel and tap
+**Save for this session**. Demo mode switches off; upload a reference
+photo, pick a scene and outfit, and generate. The key is kept in
+sessionStorage for that browser tab only and cleared when you close it.
+
+**Locally** — prerequisites: Node.js 20+ and the same free key.
 
 ```bash
 npm install
@@ -84,7 +99,9 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Then upload a reference photo, switch Demo mode off, and generate.
+Then upload a reference photo, switch Demo mode off, and generate. (You can
+also paste a key into the panel locally; it overrides the `.env` key for
+that tab session.)
 
 ### Scripts
 
@@ -125,6 +142,7 @@ lib/contactSheet.ts      contact-sheet layout maths + canvas composition
 lib/filenames.ts         download filename sanitisation (pure, tested)
 lib/favourites.ts        favourite combos + storage parsing (pure, tested)
 lib/brief.ts             concept-brief Markdown builder (pure, tested)
+lib/apiKey.ts            bring-your-own-key validation/masking (pure, tested)
 services/geminiService.ts  Gemini API client, lazy init, friendly key errors
 tests/                   Vitest unit tests for everything in lib/
 ```
@@ -134,10 +152,15 @@ where possible. See `AGENTS.md` for maintainer/agent workflow notes.
 
 ## Privacy and API-key safety
 
-- Bring your own Gemini API key. No key is included in this repository.
-- This is a client-side app: a key used in the browser can be seen by anyone
-  who can load the page. Use it locally, or with a restricted key, for
-  personal experimentation.
+- Bring your own Gemini API key. No key is included in this repository
+  or in the live demo build.
+- A key you paste into the app is kept in sessionStorage for that browser
+  tab only, is cleared when the tab closes, and is sent nowhere except
+  Google's Gemini API. It is never logged. Still, treat it like a
+  password: never share it, and only paste it on sites you trust —
+  anyone with the key can use your quota. Prefer a restricted key.
+- A key baked into a build via `.env.local` can be seen by anyone who can
+  load that build, so only do that for local use.
 - For a public deployment, put the model call behind your own backend proxy
   so the key never reaches the browser. This is on the roadmap.
 - Your reference photo is sent only to the Gemini API you configured; the
@@ -147,9 +170,10 @@ where possible. See `AGENTS.md` for maintainer/agent workflow notes.
 
 ## Project status
 
-Early-stage and actively maintained by its primary maintainer. v0.3.0 adds
-the live GitHub Pages demo, the Indian regional scene pack, prompt
-transparency, concept-brief export and favourites. See
+Early-stage and actively maintained by its primary maintainer. v0.4.0 adds
+bring-your-own-key real generation on the live demo (session-only key);
+v0.3.x added the live GitHub Pages demo, the Indian regional scene pack,
+prompt transparency, concept-brief export and favourites. See
 `CHANGELOG.md` for releases and [`docs/ROADMAP.md`](docs/ROADMAP.md) for
 what is next.
 

@@ -1,37 +1,86 @@
 import { GoogleGenAI, Modality } from '@google/genai';
 import { UploadedImage } from '../types';
+import { maskApiKey, normalizeApiKey } from '../lib/apiKey';
 
 /**
- * The API key is injected at build time from GEMINI_API_KEY (see
- * vite.config.ts and .env.example). It is optional: without one the app
- * runs in Demo mode and this service throws a friendly, actionable error
- * instead of failing cryptically inside the SDK.
+ * Bring-your-own-key, two ways:
+ *
+ * 1. Build-time key: GEMINI_API_KEY from .env.local (see vite.config.ts
+ *    and .env.example), for running locally.
+ * 2. Runtime key: pasted by the user into the app (e.g. on the live
+ *    GitHub Pages demo) via setRuntimeApiKey(). It lives only in memory
+ *    here and in sessionStorage in the UI layer — never in the build,
+ *    never in the repo, and it is never logged.
+ *
+ * A runtime key takes precedence over the build-time key. Without either,
+ * the app runs in Demo mode and this service throws a friendly,
+ * actionable error instead of failing cryptically inside the SDK.
  */
 export function isApiKeyConfigured(value: string | undefined): boolean {
-    return typeof value === 'string' && value.trim().length > 0;
+    return normalizeApiKey(value) !== null;
 }
 
-export const hasApiKey = isApiKeyConfigured(process.env.API_KEY);
+const envApiKey = normalizeApiKey(process.env.API_KEY);
+
+/** True when a key was baked in at build time via GEMINI_API_KEY. */
+export const hasEnvApiKey = envApiKey !== null;
+
+let runtimeApiKey: string | null = null;
+let client: GoogleGenAI | null = null;
+
+/**
+ * Set (or clear, with null) the user-pasted runtime key. The cached SDK
+ * client is discarded so the next call uses the new key. Returns false
+ * when a non-null value is not a plausible key.
+ */
+export function setRuntimeApiKey(key: string | null): boolean {
+    if (key === null) {
+        runtimeApiKey = null;
+        client = null;
+        return true;
+    }
+    const normalized = normalizeApiKey(key);
+    if (normalized === null) {
+        return false;
+    }
+    runtimeApiKey = normalized;
+    client = null;
+    return true;
+}
+
+export function hasRuntimeApiKey(): boolean {
+    return runtimeApiKey !== null;
+}
+
+/** Masked runtime key for display (e.g. "••••wxyz"), or null if none. */
+export function getMaskedRuntimeApiKey(): string | null {
+    return runtimeApiKey === null ? null : maskApiKey(runtimeApiKey);
+}
+
+/** True when real generation can run: env key OR runtime key. */
+export function hasApiKey(): boolean {
+    return runtimeApiKey !== null || envApiKey !== null;
+}
 
 export class MissingApiKeyError extends Error {
     constructor() {
         super(
-            'No Gemini API key is configured. Copy .env.example to .env.local, ' +
-            'set GEMINI_API_KEY, and restart — or switch on Demo mode to explore ' +
-            'the app without a key.',
+            'No Gemini API key yet. Paste your own free key in the ' +
+            '"Your Gemini API key" panel (get one at ' +
+            'https://aistudio.google.com/apikey), or switch on Demo mode ' +
+            'to explore the app without a key.',
         );
         this.name = 'MissingApiKeyError';
     }
 }
 
-let client: GoogleGenAI | null = null;
-
 function getClient(): GoogleGenAI {
-    if (!hasApiKey) {
+    const apiKey = runtimeApiKey ?? envApiKey;
+    if (apiKey === null) {
         throw new MissingApiKeyError();
     }
     if (!client) {
-        client = new GoogleGenAI({ apiKey: process.env.API_KEY! });
+        client = new GoogleGenAI({ apiKey });
     }
     return client;
 }

@@ -27,11 +27,14 @@ open an issue to argue for a change in priority.
 - [x] **Prompt transparency**: view and copy each frame's exact prompt
 - [x] **Favourites**: save scene/outfit combinations locally
 - [x] **Concept brief export**: Markdown brief a photographer can shoot from
+- [x] **Bring your own key in the browser**: paste a free Gemini API key
+      on the live demo for real generation; sessionStorage only, cleared
+      with the tab, sent nowhere except Google's API
 
 ## Next
 
-- [ ] Backend proxy example so a public demo never exposes an API key
-      (today the app is bring-your-own-key and local-first)
+- [ ] Backend proxy example for hosted generation without users pasting
+      a key (today the live demo is bring-your-own-key, session-only)
 - [ ] Prompt editing: edit the generated prompt before running
       (view/copy shipped in v0.3.0)
 - [ ] Component tests and an end-to-end smoke test in Demo mode

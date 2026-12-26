@@ -4,6 +4,7 @@ import { SceneSelector } from './ConceptSelector';
 import { OutfitSelector } from './OutfitSelector';
 import { Spinner } from './Spinner';
 import { FavouritesPanel } from './FavouritesPanel';
+import { ApiKeyPanel } from './ApiKeyPanel';
 import { FavouriteCombo } from '../lib/favourites';
 import { UploadedImage, SceneKey, OutfitKey, Message } from '../types';
 
@@ -20,6 +21,10 @@ interface InputPanelProps {
   demoMode: boolean;
   onDemoModeChange: (enabled: boolean) => void;
   hasApiKey: boolean;
+  hasEnvKey: boolean;
+  runtimeKeyMasked: string | null;
+  onSaveApiKey: (key: string) => boolean;
+  onClearApiKey: () => void;
   favourites: FavouriteCombo[];
   currentIsFavourite: boolean;
   onSaveFavourite: () => void;
@@ -40,6 +45,10 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   demoMode,
   onDemoModeChange,
   hasApiKey,
+  hasEnvKey,
+  runtimeKeyMasked,
+  onSaveApiKey,
+  onClearApiKey,
   favourites,
   currentIsFavourite,
   onSaveFavourite,
@@ -49,7 +58,7 @@ export const InputPanel: React.FC<InputPanelProps> = ({
   // Demo mode needs no photo and no API key — just a scene and an outfit.
   const isReady = demoMode
     ? selectedScene !== '' && selectedOutfit !== ''
-    : uploadedImage !== null && selectedScene !== '' && selectedOutfit !== '';
+    : hasApiKey && uploadedImage !== null && selectedScene !== '' && selectedOutfit !== '';
 
   return (
     <div className="lg:w-1/2 space-y-6">
@@ -63,7 +72,7 @@ export const InputPanel: React.FC<InputPanelProps> = ({
               ? 'Placeholder concept cards — no API key or photo needed.'
               : hasApiKey
                 ? 'Off: real AI generation with your Gemini API key.'
-                : 'Off, and no API key is configured — generation will not run.'}
+                : 'Off, and no API key yet — paste your free key below to generate.'}
           </p>
         </div>
         <button
@@ -83,6 +92,13 @@ export const InputPanel: React.FC<InputPanelProps> = ({
           />
         </button>
       </div>
+
+      <ApiKeyPanel
+        hasEnvKey={hasEnvKey}
+        runtimeKeyMasked={runtimeKeyMasked}
+        onSaveKey={onSaveApiKey}
+        onClearKey={onClearApiKey}
+      />
 
       <ImageUploader onImageUpload={onImageUpload} showMessage={showMessage} />
       <SceneSelector selectedScene={selectedScene} onSceneChange={onSceneChange} />
@@ -117,7 +133,9 @@ export const InputPanel: React.FC<InputPanelProps> = ({
         <p className="text-xs text-gray-500 text-center" aria-live="polite">
           {demoMode
             ? 'Pick a scene and an outfit to generate a demo set.'
-            : 'Upload a reference photo, then pick a scene and an outfit.'}
+            : !hasApiKey
+              ? 'Paste your free Gemini API key above, then upload a photo and pick a scene and outfit.'
+              : 'Upload a reference photo, then pick a scene and an outfit.'}
         </p>
       )}
     </div>

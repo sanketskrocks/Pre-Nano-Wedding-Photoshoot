@@ -6,7 +6,18 @@ import { MessageBox } from './components/MessageBox';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { PromptModal } from './components/PromptModal';
 import { UploadedImage, GeneratedImage, Message, SceneKey, OutfitKey } from './types';
-import { generateSingleImageApi, hasApiKey } from './services/geminiService';
+import {
+  generateSingleImageApi,
+  hasApiKey,
+  hasEnvApiKey,
+  setRuntimeApiKey,
+  getMaskedRuntimeApiKey,
+} from './services/geminiService';
+import {
+  API_KEY_SESSION_STORAGE_KEY,
+  normalizeApiKey,
+  parseStoredApiKey,
+} from './lib/apiKey';
 import { sceneOptions, outfitOptions } from './constants';
 import { buildFramePrompt, pickPoses } from './lib/prompt';
 import { createDemoImages } from './lib/demo';
@@ -30,6 +41,19 @@ const FRAME_COUNT = 4;
 function demoRequestedByUrl(): boolean {
   if (typeof window === 'undefined') return false;
   return new URLSearchParams(window.location.search).get('demo') === '1';
+}
+
+/**
+ * Read a runtime API key saved earlier in this tab session. The key is
+ * kept in sessionStorage only — cleared when the tab closes, never in
+ * localStorage. Returns the key or null; never log the value.
+ */
+function readStoredApiKey(): string | null {
+  try {
+    return parseStoredApiKey(window.sessionStorage.getItem(API_KEY_SESSION_STORAGE_KEY));
+  } catch {
+    return null;
+  }
 }
 
 const App: React.FC = () => {
@@ -56,10 +80,24 @@ const App: React.FC = () => {
   // Snapshot of the set currently on screen, so briefs/prompts stay correct
   // even if the selectors change afterwards.
   const [lastSet, setLastSet] = useState<{ sceneKey: SceneKey; outfitKey: OutfitKey; demoMode: boolean } | null>(null);
+  // Runtime (pasted) API key, restored from this tab's sessionStorage.
+  // Only the masked form is kept in state for display.
+  const [runtimeKeyMasked, setRuntimeKeyMasked] = useState<string | null>(null);
   // Without an API key the app starts in Demo mode so first-time visitors
   // see a working product instead of an error.
-  const [demoMode, setDemoMode] = useState<boolean>(() => demoRequestedByUrl() || !hasApiKey);
+  const [demoMode, setDemoMode] = useState<boolean>(
+    () => demoRequestedByUrl() || !(hasEnvApiKey || readStoredApiKey() !== null),
+  );
+  const hasKey = hasEnvApiKey || runtimeKeyMasked !== null;
   const demoSeeded = useRef(false);
+
+  // Activate a key saved earlier in this tab session, if any.
+  useEffect(() => {
+    const stored = readStoredApiKey();
+    if (stored !== null && setRuntimeApiKey(stored)) {
+      setRuntimeKeyMasked(getMaskedRuntimeApiKey());
+    }
+  }, []);
 
   useEffect(() => {
     try {
@@ -95,10 +133,50 @@ const App: React.FC = () => {
     setDemoMode(enabled);
     if (enabled) {
       showMessage('Demo mode on — placeholder concept cards, no API key needed.', 'info');
-    } else if (!hasApiKey) {
-      showMessage('Demo mode off, but no Gemini API key is configured yet. See .env.example.', 'error');
+    } else if (!hasApiKey()) {
+      showMessage(
+        'Demo mode off — paste your free Gemini API key in the panel below to generate real frames.',
+        'error',
+      );
     }
   };
+
+  const handleSaveApiKey = useCallback(
+    (key: string): boolean => {
+      const normalized = normalizeApiKey(key);
+      if (normalized === null || !setRuntimeApiKey(normalized)) {
+        showMessage('That does not look like a valid API key. Paste it exactly as Google gave it.', 'error');
+        return false;
+      }
+      try {
+        // Session only: cleared when the tab closes. Never localStorage.
+        window.sessionStorage.setItem(API_KEY_SESSION_STORAGE_KEY, normalized);
+      } catch {
+        // Storage unavailable — the key still works until the page reloads.
+      }
+      setRuntimeKeyMasked(getMaskedRuntimeApiKey());
+      setDemoMode(false);
+      showMessage('API key active for this session — Demo mode off. Upload a photo and generate real frames.', 'success');
+      return true;
+    },
+    [showMessage],
+  );
+
+  const handleClearApiKey = useCallback(() => {
+    setRuntimeApiKey(null);
+    try {
+      window.sessionStorage.removeItem(API_KEY_SESSION_STORAGE_KEY);
+    } catch {
+      // Nothing to clear if storage is unavailable.
+    }
+    setRuntimeKeyMasked(null);
+    if (hasEnvApiKey) {
+      showMessage('Session key cleared — the environment key is still active.', 'info');
+    } else {
+      setDemoMode(true);
+      showMessage('API key cleared. Back in Demo mode — paste a key any time to generate real frames.', 'info');
+    }
+  }, [showMessage]);
 
   const processSingleGeneration = useCallback(
     async (imageState: GeneratedImage): Promise<GeneratedImage> => {
@@ -129,13 +207,13 @@ const App: React.FC = () => {
 
     if (demoMode) {
       runDemoSet(selectedScene, selectedOutfit);
-      showMessage('Demo set ready — add a Gemini API key for real AI frames.', 'success');
+      showMessage('Demo set ready — paste your free Gemini API key in the panel for real AI frames.', 'success');
       return;
     }
 
-    if (!hasApiKey) {
+    if (!hasApiKey()) {
       showMessage(
-        'No Gemini API key configured. Copy .env.example to .env.local and set GEMINI_API_KEY, or switch on Demo mode.',
+        'No Gemini API key yet. Paste your free key in the "Your Gemini API key" panel, or switch on Demo mode.',
         'error',
       );
       return;
@@ -277,13 +355,14 @@ const App: React.FC = () => {
       )}
       <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-3xl shadow-2xl border border-pink-100">
         <Header />
-        {!hasApiKey && !demoMode && (
+        {!hasKey && !demoMode && (
           <div
             role="alert"
             className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
           >
-            <strong>No Gemini API key configured.</strong> Copy <code>.env.example</code> to{' '}
-            <code>.env.local</code>, set <code>GEMINI_API_KEY</code>, and restart the dev server — or{' '}
+            <strong>No Gemini API key yet.</strong> Paste your own free key in the{' '}
+            <strong>Your Gemini API key</strong> panel below (it stays in this tab session only),
+            or{' '}
             <button
               type="button"
               onClick={() => handleDemoModeChange(true)}
@@ -307,7 +386,11 @@ const App: React.FC = () => {
             showMessage={showMessage}
             demoMode={demoMode}
             onDemoModeChange={handleDemoModeChange}
-            hasApiKey={hasApiKey}
+            hasApiKey={hasKey}
+            hasEnvKey={hasEnvApiKey}
+            runtimeKeyMasked={runtimeKeyMasked}
+            onSaveApiKey={handleSaveApiKey}
+            onClearApiKey={handleClearApiKey}
             favourites={favourites}
             currentIsFavourite={
               selectedScene !== '' && selectedOutfit !== '' && isFavourite(favourites, selectedScene, selectedOutfit)

@@ -3,6 +3,20 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.4.0] - 2026-12-26
+
+### Added
+
+- Bring-your-own-key UI: paste your own free Gemini API key into the app
+  (including on the live GitHub Pages demo) to generate real frames.
+  The key is kept in sessionStorage for the browser tab session only —
+  never localStorage, never in the build or repo, never logged — and is
+  sent nowhere except Google's Gemini API. Show/Hide, masked status
+  ("Key active (session only) ••••last4"), Clear key, and a link to get
+  a free key. Saving a key switches Demo mode off; clearing it returns
+  to Demo mode (unless an environment key is configured, which a pasted
+  key overrides for the session).
+
 ## [0.3.1] - 2026-12-26
 
 ### Fixed
