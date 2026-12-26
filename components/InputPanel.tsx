@@ -34,7 +34,7 @@ const MODES: Array<{ id: GenerationMode; label: string; hint: string }> = [
   {
     id: 'face',
     label: 'Face-matched (free)',
-    hint: 'Your main face, matched by a free identity model. No signup, key or payment.',
+    hint: 'Your main face, matched by a free FLUX identity model (DreamO). No signup, key or payment.',
   },
   {
     id: 'concept',
@@ -103,9 +103,10 @@ export const InputPanel: React.FC<InputPanelProps> = ({
         </p>
         {mode === 'face' && (
           <p className="mt-1 text-xs text-gray-600">
-            Free GPU quota is small and shared, so a run can occasionally be refused —
-            the app tries a second free service, then tells you honestly. Frames may
-            take a minute or two.
+            Free GPU allowance is about 2 minutes per day per visitor, so a service
+            can refuse mid-set — the app moves to the next free service for the
+            remaining frames and keeps finished ones. Each frame takes under a
+            minute or so; quota resets roughly 24 hours after first use.
           </p>
         )}
         {mode === 'concept' && (
@@ -138,9 +139,10 @@ export const InputPanel: React.FC<InputPanelProps> = ({
           />
           <span>
             I have permission to use this photo. I understand it will be{' '}
-            <strong>uploaded to a free Hugging Face Space</strong> (PuLID, or PhotoMaker
-            V2 as fallback) only to generate my frames, the main face will be matched,
-            and the partner in couple frames is AI-generated.
+            <strong>uploaded to a free Hugging Face Space</strong> (DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX / PuLID by yanze, or PhotoMaker V2 by TencentARC) only to
+            generate my frames, the main face will be matched, and the partner in
+            couple frames is AI-generated (the Qwen edit step can also keep the
+            partner's face).
           </span>
         </label>
       )}

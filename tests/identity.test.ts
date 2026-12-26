@@ -1,86 +1,294 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   IDENTITY_PROVIDERS,
+  IdentityGenerationError,
+  buildDreamOData,
+  buildEditFramePrompt,
+  buildIdentityFramePrompt,
   buildPhotoMakerData,
+  buildProviderData,
   buildPuLIDData,
+  buildPuLIDFluxData,
+  buildQwenEditData,
+  classifyIdentityError,
   extractImageUrls,
+  extractProviderImageUrls,
   friendlyIdentityError,
   isQuotaError,
   parseSseBuffer,
+  runIdentityChain,
+  type IdentityProvider,
 } from '../lib/identity';
 
-describe('identity providers', () => {
-  it('tries PuLID first, PhotoMaker V2 second', () => {
-    expect(IDENTITY_PROVIDERS.map((p) => p.id)).toEqual(['pulid', 'photomaker']);
+const provider = (id: string): IdentityProvider =>
+  IDENTITY_PROVIDERS.find((p) => p.id === id)!;
+
+describe('identity provider chain', () => {
+  it('orders DreamO, Qwen edit, PuLID-FLUX, then batch tail', () => {
+    expect(IDENTITY_PROVIDERS.map((p) => p.id)).toEqual([
+      'dreamo',
+      'qwen2511',
+      'pulid-flux',
+      'pulid',
+      'photomaker',
+    ]);
+    expect(IDENTITY_PROVIDERS.map((p) => p.kind)).toEqual([
+      'per-frame',
+      'per-frame',
+      'per-frame',
+      'batch',
+      'batch',
+    ]);
   });
 
-  it('builds PuLID /run data in verified argument order', () => {
+  it('only the Qwen edit step claims both faces', () => {
+    expect(IDENTITY_PROVIDERS.filter((p) => p.preservesBothFaces).map((p) => p.id)).toEqual([
+      'qwen2511',
+    ]);
+  });
+});
+
+describe('payload builders (verified /gradio_api/info schemas)', () => {
+  it('builds DreamO id-task data: 768x1152, ref_res 768, steps 16', () => {
+    const data = buildDreamOData('haldi prompt', '/tmp/gradio/x/face.jpg', 42);
+    expect(data).toHaveLength(17);
+    expect(data[0]).toEqual({ path: '/tmp/gradio/x/face.jpg' });
+    expect(data[1]).toBeNull();
+    expect(data[2]).toBe('id'); // identity task
+    expect(data[4]).toBe('haldi prompt');
+    expect(data[5]).toBe('42'); // seed is a string on this Space
+    expect(data[6]).toBe(768); // width
+    expect(data[7]).toBe(1152); // height
+    expect(data[8]).toBe(768); // ref_res
+    expect(data[9]).toBe(16); // steps
+    expect(data[10]).toBe(4.5); // guidance
+    expect(String(data[14])).toContain('waxy skin'); // anti-waxy negative
+  });
+
+  it('builds Qwen edit data: gallery input, 4 steps, no prompt rewrite', () => {
+    const data = buildQwenEditData('edit prompt', '/tmp/x/face.jpg', 7);
+    expect(data).toHaveLength(9);
+    expect(data[0]).toEqual([{ image: { path: '/tmp/x/face.jpg' }, caption: null }]);
+    expect(data[1]).toBe('edit prompt');
+    expect(data[2]).toBe(7);
+    expect(data[3]).toBe(false); // randomize off: our seed
+    expect(data[5]).toBe(4); // fast-model steps
+    expect(data[6]).toBe(1152); // height before width on this Space
+    expect(data[7]).toBe(768);
+    expect(data[8]).toBe(false); // rewrite off: identity text verbatim
+  });
+
+  it('builds PuLID-FLUX data: id_weight 1, steps 24, 768x1152', () => {
+    const data = buildPuLIDFluxData('flux prompt', '/tmp/x/face.jpg', 9);
+    expect(data).toHaveLength(13);
+    expect(data[0]).toBe('flux prompt');
+    expect(data[1]).toEqual({ path: '/tmp/x/face.jpg' });
+    expect(data[4]).toBe('9'); // seed string
+    expect(data[6]).toBe(768);
+    expect(data[7]).toBe(1152);
+    expect(data[8]).toBe(24);
+    expect(data[9]).toBe(1); // id_weight
+    expect(String(data[10])).toContain('plastic skin');
+  });
+
+  it('dispatches buildProviderData per provider', () => {
+    expect(buildProviderData(provider('dreamo'), 'p', '/x.jpg', 1, 1)).toHaveLength(17);
+    expect(buildProviderData(provider('qwen2511'), 'p', '/x.jpg', 1, 1)).toHaveLength(9);
+    expect(buildProviderData(provider('pulid-flux'), 'p', '/x.jpg', 1, 1)).toHaveLength(13);
+    expect(buildProviderData(provider('pulid'), 'p', '/x.jpg', 1, 4)).toHaveLength(15);
+    expect(buildProviderData(provider('photomaker'), 'p', '/x.jpg', 1, 4)).toHaveLength(14);
+  });
+
+  it('keeps PuLID-SDXL batch data in verified argument order', () => {
     const data = buildPuLIDData('haldi prompt', '/tmp/gradio/x/face.jpg', 42, 4);
     expect(data).toHaveLength(15);
     expect(data[0]).toEqual({ path: '/tmp/gradio/x/face.jpg' });
-    expect(data[1]).toBeNull();
     expect(data[4]).toBe('haldi prompt');
-    expect(data[7]).toBe(4); // samples: whole set in one GPU run
-    expect(data[8]).toBe(42); // seed
-    expect(data[10]).toBe(1152); // height
-    expect(data[11]).toBe(768); // width
+    expect(data[7]).toBe(4); // samples: whole remainder in one GPU run
+    expect(data[10]).toBe(1152);
+    expect(data[11]).toBe(768);
     expect(data[13]).toBe('fidelity');
     expect(data[14]).toBe(false); // never blend two identities
-  });
-
-  it('clamps PuLID samples to 1..4', () => {
     expect(buildPuLIDData('p', '/x.jpg', 1, 99)[7]).toBe(4);
     expect(buildPuLIDData('p', '/x.jpg', 1, 0)[7]).toBe(1);
   });
 
-  it('builds PhotoMaker data with portrait aspect and low style strength', () => {
+  it('keeps PhotoMaker data with portrait aspect and low style strength', () => {
     const data = buildPhotoMakerData('a person img, haldi', '/tmp/x/face.jpg', 7, 4);
     expect(data[0]).toEqual([{ path: '/tmp/x/face.jpg' }]);
-    expect(data[1]).toBe('a person img, haldi');
     expect(data[3]).toBe('35mm film / Portrait (2:3)');
-    expect(data[6]).toBe(20); // style strength: low = stronger identity
-    expect(data[7]).toBe(4); // outputs
+    expect(data[6]).toBe(20);
+    expect(data[7]).toBe(4);
   });
 });
 
-describe('quota errors', () => {
-  it('detects the live ZeroGPU quota message', () => {
+describe('prompt engineering', () => {
+  it('identity prompt forces frontal faces + photorealism', () => {
+    const prompt = buildIdentityFramePrompt('Haldi scene.');
+    expect(prompt).toContain('Haldi scene.');
+    expect(prompt).toContain('look directly at the camera');
+    expect(prompt).toContain('never in profile');
+    expect(prompt).toContain('natural skin texture');
+  });
+
+  it('edit prompt keeps BOTH faces identical', () => {
+    const prompt = buildEditFramePrompt('Palace scene.');
+    expect(prompt).toContain('Keep both people exactly the same');
+    expect(prompt).toContain('identical faces');
+    expect(prompt).toContain('Palace scene.');
+  });
+});
+
+describe('quota error classification', () => {
+  it('detects the explicit ZeroGPU quota message', () => {
     const live =
-      "'You have exceeded your ZeroGPU runs limit. Authenticate with a Hugging Face token for more quota - https://huggingface.co/settings/tokens'";
+      "'You have exceeded your ZeroGPU runs limit. Authenticate with a Hugging Face token for more quota'";
+    expect(classifyIdentityError(live)).toBe('quota');
     expect(isQuotaError(live)).toBe(true);
-    expect(friendlyIdentityError(live)).toContain('anonymous GPU quota');
-    expect(friendlyIdentityError(live)).toContain('faces');
+    expect(friendlyIdentityError(live)).toContain('2 minutes per day');
+    expect(friendlyIdentityError(live)).toContain('24 hours');
   });
 
-  it('explains missing-face failures', () => {
-    expect(friendlyIdentityError('No face detected in image')).toContain('No clear face');
+  it('treats bare SSE error/null detail as quota refusal', () => {
+    expect(classifyIdentityError(null)).toBe('quota');
+    expect(classifyIdentityError('')).toBe('quota');
+    expect(classifyIdentityError('null')).toBe('quota');
+    expect(new IdentityGenerationError('').quota).toBe(true);
+    expect(friendlyIdentityError('')).toContain('do not match your faces');
   });
 
-  it('passes through other errors honestly', () => {
+  it('classifies face and other errors separately', () => {
+    expect(classifyIdentityError('No face detected in image')).toBe('face');
+    expect(friendlyIdentityError('No face detected')).toContain('No clear face');
+    expect(classifyIdentityError('CUDA out of memory')).toBe('other');
     expect(friendlyIdentityError('CUDA out of memory')).toContain('CUDA out of memory');
-    expect(friendlyIdentityError(null)).toContain('failed');
+    expect(isQuotaError('CUDA out of memory')).toBe(false);
   });
 });
 
-describe('extractImageUrls', () => {
-  it('finds nested FileData urls and paths, deduped', () => {
+describe('extractProviderImageUrls', () => {
+  it('DreamO: takes the image, never the preprocessing face crop', () => {
     const output = [
-      [
-        { path: '/tmp/gradio/a/out1.png', url: 'https://x.hf.space/gradio_api/file=/tmp/gradio/a/out1.png' },
-        { path: '/tmp/gradio/a/out2.jpg' },
-        { path: '/tmp/gradio/a/out2.jpg' },
-      ],
-      { path: '/tmp/gradio/a/debug.txt' },
+      { path: '/tmp/gradio/a/frame.png', url: 'https://bytedance-dreamo.hf.space/gradio_api/file=/tmp/gradio/a/frame.png' },
+      [{ path: '/tmp/gradio/a/face-crop.jpg' }],
+      '42',
     ];
-    expect(extractImageUrls(output, 'https://x.hf.space')).toEqual([
-      'https://x.hf.space/gradio_api/file=/tmp/gradio/a/out1.png',
-      'https://x.hf.space/gradio_api/file=/tmp/gradio/a/out2.jpg',
+    expect(
+      extractProviderImageUrls(provider('dreamo'), output, 'https://bytedance-dreamo.hf.space'),
+    ).toEqual(['https://bytedance-dreamo.hf.space/gradio_api/file=/tmp/gradio/a/frame.png']);
+  });
+
+  it('Qwen: takes the result gallery only', () => {
+    const output = [[{ image: { path: '/tmp/q/out.png' } }], 7];
+    expect(extractProviderImageUrls(provider('qwen2511'), output, 'https://q.hf.space')).toEqual([
+      'https://q.hf.space/gradio_api/file=/tmp/q/out.png',
     ]);
   });
 
-  it('returns empty for no images', () => {
+  it('batch providers: collects all samples, deduped', () => {
+    const output = [
+      [
+        { path: '/tmp/a/out1.png', url: 'https://x.hf.space/gradio_api/file=/tmp/a/out1.png' },
+        { path: '/tmp/a/out2.jpg' },
+        { path: '/tmp/a/out2.jpg' },
+      ],
+      { path: '/tmp/a/debug.txt' },
+    ];
+    expect(extractProviderImageUrls(provider('pulid'), output, 'https://x.hf.space')).toEqual([
+      'https://x.hf.space/gradio_api/file=/tmp/a/out1.png',
+      'https://x.hf.space/gradio_api/file=/tmp/a/out2.jpg',
+    ]);
     expect(extractImageUrls(null, 'https://x.hf.space')).toEqual([]);
-    expect(extractImageUrls([['text']], 'https://x.hf.space')).toEqual([]);
+  });
+});
+
+describe('runIdentityChain fallback', () => {
+  it('DreamO fills all frames when quota allows', async () => {
+    const attemptFrame = vi.fn(async (p: IdentityProvider, i: number) => `${p.id}-${i}`);
+    const attemptBatch = vi.fn(async () => [] as string[]);
+    const outcome = await runIdentityChain({
+      frameCount: 4,
+      providers: IDENTITY_PROVIDERS,
+      attemptFrame,
+      attemptBatch,
+    });
+    expect(outcome.frames.map((f) => f?.url)).toEqual([
+      'dreamo-0',
+      'dreamo-1',
+      'dreamo-2',
+      'dreamo-3',
+    ]);
+    expect(attemptBatch).not.toHaveBeenCalled();
+  });
+
+  it('quota refusal mid-set hands remaining frames to the next provider, keeping partials', async () => {
+    const seen: string[] = [];
+    const outcome = await runIdentityChain({
+      frameCount: 4,
+      providers: IDENTITY_PROVIDERS,
+      attemptFrame: async (p, i) => {
+        seen.push(`${p.id}:${i}`);
+        if (p.id === 'dreamo' && i >= 2) throw new IdentityGenerationError(''); // bare quota null
+        return `${p.id}-${i}`;
+      },
+      attemptBatch: async () => {
+        throw new Error('batch should not run');
+      },
+    });
+    expect(outcome.frames.map((f) => f?.provider.id)).toEqual([
+      'dreamo',
+      'dreamo',
+      'qwen2511',
+      'qwen2511',
+    ]);
+    // DreamO abandoned after first quota refusal — no wasted attempts.
+    expect(seen.filter((s) => s.startsWith('dreamo'))).toEqual(['dreamo:0', 'dreamo:1', 'dreamo:2']);
+  });
+
+  it('falls through per-frame providers to the batch tail fill', async () => {
+    const outcome = await runIdentityChain({
+      frameCount: 4,
+      providers: IDENTITY_PROVIDERS,
+      attemptFrame: async () => {
+        throw new IdentityGenerationError('exceeded your ZeroGPU runs limit');
+      },
+      attemptBatch: async (p, indices) => indices.map((i) => `${p.id}-${i}`),
+    });
+    expect(outcome.frames.map((f) => f?.provider.id)).toEqual([
+      'pulid',
+      'pulid',
+      'pulid',
+      'pulid',
+    ]);
+    expect(outcome.failures).toHaveLength(3);
+  });
+
+  it('returns nulls (never random faces) when every provider refuses', async () => {
+    const outcome = await runIdentityChain({
+      frameCount: 2,
+      providers: IDENTITY_PROVIDERS,
+      attemptFrame: async () => {
+        throw new IdentityGenerationError('');
+      },
+      attemptBatch: async () => {
+        throw new IdentityGenerationError('');
+      },
+    });
+    expect(outcome.frames).toEqual([null, null]);
+    expect(outcome.failures.length).toBeGreaterThan(0);
+  });
+
+  it('a transient error leaves that frame for the next provider but keeps going', async () => {
+    const outcome = await runIdentityChain({
+      frameCount: 3,
+      providers: IDENTITY_PROVIDERS,
+      attemptFrame: async (p, i) => {
+        if (p.id === 'dreamo' && i === 1) throw new Error('network blip');
+        return `${p.id}-${i}`;
+      },
+      attemptBatch: async () => [],
+    });
+    expect(outcome.frames.map((f) => f?.url)).toEqual(['dreamo-0', 'qwen2511-1', 'dreamo-2']);
   });
 });
 
@@ -94,5 +302,10 @@ describe('parseSseBuffer', () => {
       { event: 'complete', data: '[[{"path":"/a.png"}]]' },
     ]);
     expect(rest).toBe('event: heart');
+  });
+
+  it('parses the bare quota error event', () => {
+    const { events } = parseSseBuffer('event: error\ndata: null\n\n');
+    expect(events).toEqual([{ event: 'error', data: 'null' }]);
   });
 });

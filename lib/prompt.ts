@@ -3,9 +3,9 @@ import type { Outfit, Scene } from '../types';
 /**
  * Prompt construction for one photoshoot set (unit-tested).
  *
- * Face-matched mode sends the prompt with the uploaded photo to a free
- * identity model (PuLID / PhotoMaker), which preserves ONE identity —
- * the largest/clearest face. Concept-only mode sends the same prompt to
+ * Face-matched mode sends one prompt per frame with the uploaded photo
+ * to a free identity/edit model (DreamO first; see lib/identity.ts).
+ * Identity models preserve ONE identity — the largest/clearest face. Concept-only mode sends the same prompt to
  * a free text-to-image generator with no photo, so faces are generic
  * AI-generated people. Prompts therefore describe the couple generically
  * and never claim an uploaded identity the text model cannot see.
@@ -75,9 +75,9 @@ export function buildFramePrompt(scene: Scene, outfit: Outfit, poseDescription: 
 }
 
 /**
- * One prompt for a whole face-matched set. PuLID returns up to 4 samples
- * from a single call (one anonymous GPU run), so the prompt asks for
- * varied candid poses across the variations instead of one fixed pose.
+ * One prompt for a whole face-matched set, used only by the last-resort
+ * batch providers (PuLID-SDXL / PhotoMaker return up to 4 samples from a
+ * single call), so it asks for varied candid poses across variations.
  */
 export function buildIdentitySetPrompt(scene: Scene, outfit: Outfit, poses: PosePick[]): string {
   const poseList = poses.map((pose) => stripMarkdown(pose.description)).join('; ');

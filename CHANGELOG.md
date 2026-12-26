@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.6.0] - 2026-12-26
+
+### Changed
+
+- **New face engine for realistic skin and stronger matching.** The
+  PuLID-SDXL output was rejected as waxy/dated, so face-matched mode now
+  runs a quota-aware chain of free Hugging Face Spaces, one frame per
+  call with varied seed/pose: **DreamO** (ByteDance, FLUX identity
+  model) first, then **Qwen-Image-Edit-2511-Fast** (edits the photo
+  itself, can keep both couple faces best-effort), then **PuLID-FLUX**,
+  with PuLID-SDXL / PhotoMaker V2 kept only as last-resort batch fill.
+- Prompts now force front-facing faces (three-quarter at most, never
+  profile) plus a photorealism block and anti-waxy negative prompt.
+- Honest quota handling: anonymous ZeroGPU allowance is about
+  2 GPU-minutes/day per visitor (resets ~24h). A refusal mid-set moves
+  the remaining frames to the next service; finished frames are kept
+  and shown, missing frames say why. Random/concept faces are never
+  substituted silently.
+- Consent and privacy copy now names every Space the photo may be
+  uploaded to (DreamO, Qwen-Image-Edit-2511-Fast, PuLID-FLUX, PuLID,
+  PhotoMaker V2).
+
 ## [0.5.0] - 2026-12-26
 
 ### Changed

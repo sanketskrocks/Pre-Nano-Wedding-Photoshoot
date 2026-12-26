@@ -1,47 +1,54 @@
 import {
   IDENTITY_PROVIDERS,
-  buildPhotoMakerData,
-  buildPuLIDData,
-  extractImageUrls,
-  friendlyIdentityError,
-  isQuotaError,
+  IdentityGenerationError,
+  buildEditFramePrompt,
+  buildIdentityFramePrompt,
+  buildProviderData,
+  extractProviderImageUrls,
   parseSseBuffer,
+  runIdentityChain,
   type IdentityProvider,
 } from '../lib/identity';
 import { buildPhotoMakerPrompt } from '../lib/prompt';
 
 /**
- * Face-matched generation through free Hugging Face identity Spaces
- * (PuLID first, PhotoMaker V2 fallback). No signup, key or payment:
- * anonymous Gradio queue API from the browser. CORS verified live —
- * the Spaces reflect the GitHub Pages origin.
+ * Face-matched generation through free Hugging Face Spaces, in chain
+ * order: DreamO (ByteDance, FLUX identity) -> Qwen-Image-Edit-2511-Fast
+ * (both-faces edit) -> PuLID-FLUX -> PuLID-SDXL / PhotoMaker V2 batch
+ * fill. No signup, key or payment: anonymous Gradio queue API from the
+ * browser. CORS verified live — the Spaces reflect the Pages origin.
  *
- * Anonymous ZeroGPU quota is a small shared daily pool, so a run can be
- * refused; that error is surfaced honestly (friendlyIdentityError) and
- * the next provider is tried before giving up.
+ * Per-frame providers make one call per frame (varied seed + pose);
+ * anonymous ZeroGPU quota is ~2 GPU-minutes/day per visitor, so a
+ * provider may refuse mid-set — the chain moves to the next provider
+ * for the remaining frames and partial results are kept and shown.
+ * Concept/random faces are never substituted silently.
  *
- * The uploaded photo is sent to the Space for generation — the UI asks
- * for consent before this is ever called.
+ * The uploaded photo is sent to whichever Space(s) run — the UI asks
+ * for consent naming them before this is ever called.
  */
+
+export { IdentityGenerationError };
 
 export interface IdentityProgress {
   providerLabel: string;
   message: string;
+  frameIndex?: number;
+}
+
+export interface IdentityFrameOutcome {
+  url: string;
+  providerLabel: string;
+  providerShortLabel: string;
 }
 
 export interface IdentityResult {
-  /** Object URLs (blob:) when fetch succeeded, else remote URLs. */
-  urls: string[];
-  providerLabel: string;
-}
-
-export class IdentityGenerationError extends Error {
-  readonly quota: boolean;
-  constructor(message: string) {
-    super(friendlyIdentityError(message));
-    this.name = 'IdentityGenerationError';
-    this.quota = isQuotaError(message);
-  }
+  /** One slot per requested frame; null where every provider refused. */
+  frames: (IdentityFrameOutcome | null)[];
+  /** Providers that produced at least one frame, in chain order. */
+  providerLabels: string[];
+  /** Honest explanation when some (not all) frames could not be made. */
+  partialError: string | null;
 }
 
 const UPLOAD_TIMEOUT_MS = 60_000;
@@ -73,11 +80,11 @@ async function uploadPhoto(
     signal: timeoutSignal(UPLOAD_TIMEOUT_MS, signal),
   });
   if (!response.ok) {
-    throw new Error(`Photo upload to ${provider.label} failed (HTTP ${response.status}).`);
+    throw new Error(`Photo upload to ${provider.shortLabel} failed (HTTP ${response.status}).`);
   }
   const paths = (await response.json()) as unknown;
   if (!Array.isArray(paths) || typeof paths[0] !== 'string') {
-    throw new Error(`Photo upload to ${provider.label} returned no file path.`);
+    throw new Error(`Photo upload to ${provider.shortLabel} returned no file path.`);
   }
   return paths[0];
 }
@@ -94,16 +101,18 @@ async function joinQueue(
     signal: timeoutSignal(UPLOAD_TIMEOUT_MS, signal),
   });
   if (!response.ok) {
-    throw new Error(`${provider.label} refused the request (HTTP ${response.status}).`);
+    throw new Error(`${provider.shortLabel} refused the request (HTTP ${response.status}).`);
   }
   const body = (await response.json()) as { event_id?: string };
-  if (!body.event_id) throw new Error(`${provider.label} returned no queue event.`);
+  if (!body.event_id) throw new Error(`${provider.shortLabel} returned no queue event.`);
   return body.event_id;
 }
 
 /**
  * Stream queue events until complete/error. The SSE connection can drop
  * (observed live); reconnecting to the same event replays its state.
+ * A bare `event: error / data: null` is the ZeroGPU quota refusal —
+ * IdentityGenerationError classifies the empty detail as quota.
  */
 async function streamResult(
   provider: IdentityProvider,
@@ -142,9 +151,7 @@ async function streamResult(
             } catch {
               detail = data === 'null' ? '' : data;
             }
-            throw new IdentityGenerationError(
-              detail || 'The free GPU service refused this run (anonymous quota is very small).',
-            );
+            throw new IdentityGenerationError(detail);
           }
           if (event === 'heartbeat' || event === 'generating') {
             onProgress('Generating on the free GPU — this can take a minute or two…');
@@ -178,62 +185,147 @@ async function toDisplayUrl(remoteUrl: string, signal?: AbortSignal): Promise<st
   }
 }
 
-async function runProvider(
-  provider: IdentityProvider,
-  photo: Blob,
-  prompt: string,
-  seed: number,
-  samples: number,
-  onProgress: (progress: IdentityProgress) => void,
-  signal?: AbortSignal,
-): Promise<string[]> {
-  const progress = (message: string) => onProgress({ providerLabel: provider.label, message });
-  progress(`Uploading your photo to ${provider.label}…`);
-  const uploadedPath = await uploadPhoto(provider, photo, signal);
-  const data =
-    provider.id === 'pulid'
-      ? buildPuLIDData(prompt, uploadedPath, seed, samples)
-      : buildPhotoMakerData(buildPhotoMakerPrompt(prompt), uploadedPath, seed, samples);
-  progress(`Queued on ${provider.label} (free GPU, anonymous)…`);
-  const eventId = await joinQueue(provider, data, signal);
-  const output = await streamResult(provider, eventId, progress, signal);
-  const remoteUrls = extractImageUrls(output, provider.baseUrl);
-  if (remoteUrls.length === 0) {
-    throw new Error(`${provider.label} finished but returned no image.`);
-  }
-  progress('Downloading your frames…');
-  return Promise.all(remoteUrls.slice(0, samples).map((url) => toDisplayUrl(url, signal)));
+/** Prompt actually sent to a provider for one frame / one batch. */
+function promptFor(provider: IdentityProvider, basePrompt: string): string {
+  if (provider.id === 'qwen2511') return buildEditFramePrompt(basePrompt);
+  if (provider.id === 'photomaker') return buildPhotoMakerPrompt(basePrompt);
+  if (provider.kind === 'per-frame') return buildIdentityFramePrompt(basePrompt);
+  return basePrompt;
 }
 
 /**
- * Generate face-matched frames: PuLID first (one call, up to 4 samples),
- * PhotoMaker V2 if PuLID refuses (quota/error). Throws
- * IdentityGenerationError with an honest message when both fail.
+ * Generate face-matched frames through the provider chain.
+ * `framePrompts` carries one pose prompt per frame (per-frame engines);
+ * `setPrompt` is the whole-set prompt for the batch tail. `onFrame`
+ * fires as each frame lands so partial results show immediately.
+ * Throws only when NO frame could be generated.
  */
-export async function generateFaceMatchedImages(
-  photo: Blob,
-  prompt: string,
-  seed: number,
-  samples: number,
-  onProgress: (progress: IdentityProgress) => void,
-  signal?: AbortSignal,
-): Promise<IdentityResult> {
-  let lastError: unknown = null;
-  for (const provider of IDENTITY_PROVIDERS) {
-    try {
-      const urls = await runProvider(provider, photo, prompt, seed, samples, onProgress, signal);
-      return { urls, providerLabel: provider.label };
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      lastError = error;
+export async function generateFaceMatchedImages(options: {
+  photo: Blob;
+  framePrompts: string[];
+  setPrompt: string;
+  seed: number;
+  onProgress: (progress: IdentityProgress) => void;
+  onFrame?: (frameIndex: number, frame: IdentityFrameOutcome) => void;
+  signal?: AbortSignal;
+}): Promise<IdentityResult> {
+  const { photo, framePrompts, setPrompt, seed, onProgress, onFrame, signal } = options;
+  const frameCount = framePrompts.length;
+  const uploadedPaths = new Map<string, Promise<string>>();
+
+  const uploadedPathFor = (provider: IdentityProvider): Promise<string> => {
+    let pending = uploadedPaths.get(provider.id);
+    if (!pending) {
       onProgress({
         providerLabel: provider.label,
-        message: `${provider.label} could not run this — trying the next free service…`,
+        message: `Uploading your photo to ${provider.shortLabel}…`,
       });
+      pending = uploadPhoto(provider, photo, signal);
+      uploadedPaths.set(provider.id, pending);
     }
-  }
-  if (lastError instanceof IdentityGenerationError) throw lastError;
-  throw new IdentityGenerationError(
-    lastError instanceof Error ? lastError.message : 'All free face-matching services failed.',
+    return pending;
+  };
+
+  const runCall = async (
+    provider: IdentityProvider,
+    basePrompt: string,
+    callSeed: number,
+    samples: number,
+    frameIndex?: number,
+  ): Promise<string[]> => {
+    const uploadedPath = await uploadedPathFor(provider);
+    const data = buildProviderData(
+      provider,
+      promptFor(provider, basePrompt),
+      uploadedPath,
+      callSeed,
+      samples,
+    );
+    onProgress({
+      providerLabel: provider.label,
+      frameIndex,
+      message:
+        frameIndex === undefined
+          ? `Queued on ${provider.shortLabel} (free GPU, anonymous)…`
+          : `Frame ${frameIndex + 1} of ${frameCount} — queued on ${provider.shortLabel} (free GPU)…`,
+    });
+    const eventId = await joinQueue(provider, data, signal);
+    const output = await streamResult(
+      provider,
+      eventId,
+      (message) => onProgress({ providerLabel: provider.label, frameIndex, message }),
+      signal,
+    );
+    const remoteUrls = extractProviderImageUrls(provider, output, provider.baseUrl);
+    if (remoteUrls.length === 0) {
+      throw new Error(`${provider.shortLabel} finished but returned no image.`);
+    }
+    onProgress({ providerLabel: provider.label, frameIndex, message: 'Downloading your frame…' });
+    return Promise.all(remoteUrls.slice(0, samples).map((url) => toDisplayUrl(url, signal)));
+  };
+
+  const outcome = await runIdentityChain({
+    frameCount,
+    providers: IDENTITY_PROVIDERS,
+    isAborted: () => Boolean(signal?.aborted),
+    attemptFrame: async (provider, frameIndex) => {
+      const urls = await runCall(
+        provider,
+        framePrompts[frameIndex],
+        seed + frameIndex * 7919,
+        1,
+        frameIndex,
+      );
+      return urls[0];
+    },
+    attemptBatch: (provider, frameIndices) =>
+      runCall(provider, setPrompt, seed, frameIndices.length),
+    onFrame: (frameIndex, result) =>
+      onFrame?.(frameIndex, {
+        url: result.url,
+        providerLabel: result.provider.label,
+        providerShortLabel: result.provider.shortLabel,
+      }),
+    onProviderFailure: (provider, _error, remaining) => {
+      if (remaining > 0) {
+        onProgress({
+          providerLabel: provider.label,
+          message: `${provider.shortLabel} could not run this (free GPU limit) — trying the next free service for the remaining frame${remaining === 1 ? '' : 's'}…`,
+        });
+      }
+    },
+  });
+
+  const frames: (IdentityFrameOutcome | null)[] = outcome.frames.map((frame) =>
+    frame
+      ? {
+          url: frame.url,
+          providerLabel: frame.provider.label,
+          providerShortLabel: frame.provider.shortLabel,
+        }
+      : null,
   );
+  const made = frames.filter((frame) => frame !== null).length;
+
+  if (made === 0) {
+    const quotaFailure = outcome.failures.find(
+      (failure) => failure.error instanceof IdentityGenerationError && failure.error.quota,
+    );
+    const last = outcome.failures[outcome.failures.length - 1]?.error;
+    if (quotaFailure?.error instanceof IdentityGenerationError) throw quotaFailure.error;
+    if (last instanceof IdentityGenerationError) throw last;
+    throw new IdentityGenerationError(
+      last instanceof Error ? last.message : 'All free face-matching services failed.',
+    );
+  }
+
+  const providerLabels = [...new Set(frames.flatMap((f) => (f ? [f.providerLabel] : [])))];
+  const partialError =
+    made < frameCount
+      ? `Only ${made} of ${frameCount} frames could be generated — the free GPU ` +
+        'allowance (about 2 minutes per day per visitor) ran out across the ' +
+        'services. Your finished frames are kept; retry the missing ones later ' +
+        '(quota resets roughly 24 hours after first use).'
+      : null;
+  return { frames, providerLabels, partialError };
 }

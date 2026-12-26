@@ -141,20 +141,21 @@ const App: React.FC = () => {
     abortRef.current?.abort(new Error('Cancelled by user'));
   }, []);
 
-  /** Face-matched set: ONE identity call returns up to 4 samples. */
+  /** Face-matched set: per-frame DreamO chain with partial results. */
   const generateFaceSet = useCallback(
     async (sceneKey: SceneKey, outfitKey: OutfitKey, signal: AbortSignal) => {
       if (!photo) throw new Error('Upload a clear photo first — the largest face will be matched.');
       const scene = sceneOptions[sceneKey];
       const outfit = outfitOptions[outfitKey];
       const poses = pickPoses(scene, FRAME_COUNT);
-      const prompt = buildIdentitySetPrompt(scene, outfit, poses);
+      const framePrompts = poses.map((pose) => buildFramePrompt(scene, outfit, pose.description));
+      const setPrompt = buildIdentitySetPrompt(scene, outfit, poses);
       const seed = Math.floor(Math.random() * 1_000_000_000);
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
         id: i + 1,
         url: null,
         title: `${i + 1}. ${pose.title}`,
-        prompt,
+        prompt: framePrompts[i],
         status: 'loading',
         statusText: 'Waiting for the free face-matching service…',
         seed,
@@ -164,36 +165,53 @@ const App: React.FC = () => {
       setProgress('Matching your face on the free GPU…');
 
       try {
-        const { urls, providerLabel } = await generateFaceMatchedImages(
+        const { frames, providerLabels, partialError } = await generateFaceMatchedImages({
           photo,
-          prompt,
+          framePrompts,
+          setPrompt,
           seed,
-          FRAME_COUNT,
-          ({ message: progressMessage }) => {
+          onProgress: ({ message: progressMessage, frameIndex }) => {
             setProgress(progressMessage);
             setGeneratedImages((prev) =>
-              prev.map((img) =>
-                img.status === 'loading' ? { ...img, statusText: progressMessage } : img,
+              prev.map((img, i) =>
+                img.status === 'loading' && (frameIndex === undefined || frameIndex === i)
+                  ? { ...img, statusText: progressMessage }
+                  : img,
               ),
             );
           },
+          onFrame: (frameIndex, frame) => {
+            updateImage(frameIndex + 1, {
+              url: frame.url,
+              status: 'success',
+              statusText: undefined,
+              error: undefined,
+            });
+          },
           signal,
-        );
+        });
         const results = initial.map((img, i) =>
-          urls[i]
-            ? { ...img, url: urls[i], status: 'success' as const, statusText: undefined }
+          frames[i]
+            ? { ...img, url: frames[i]!.url, status: 'success' as const, statusText: undefined }
             : {
                 ...img,
                 status: 'error' as const,
                 statusText: undefined,
-                error: 'This variation was not returned. Retry this frame.',
+                error:
+                  partialError ??
+                  'This frame was not returned. Retry it when the free GPU quota resets.',
               },
         );
         replaceImages(results);
-        showMessage(
-          `Face-matched set ready via ${providerLabel} — main face matched, partner AI-generated.`,
-          'success',
-        );
+        if (partialError) {
+          showMessage(partialError, 'error');
+        } else {
+          showMessage(
+            `Face-matched set ready via ${providerLabels.join(' + ')} — main face matched; ` +
+              'the Qwen edit step can also keep your partner’s face.',
+            'success',
+          );
+        }
       } catch (error) {
         if (signal.aborted) throw error;
         const errorMessage = error instanceof Error ? error.message : 'Face-matched generation failed.';
@@ -203,7 +221,7 @@ const App: React.FC = () => {
         showMessage(errorMessage, 'error');
       }
     },
-    [photo, replaceImages, showMessage],
+    [photo, replaceImages, showMessage, updateImage],
   );
 
   /** Concept-only set: sequential Pollinations queue, faces NOT matched. */
@@ -340,18 +358,19 @@ const App: React.FC = () => {
       try {
         if (setMode === 'face') {
           setProgress(`Regenerating frame ${id} face-matched…`);
-          const { urls } = await generateFaceMatchedImages(
-            photo!,
-            frame.prompt,
+          const { frames } = await generateFaceMatchedImages({
+            photo: photo!,
+            framePrompts: [frame.prompt],
+            setPrompt: frame.prompt,
             seed,
-            1,
-            ({ message: progressMessage }) => {
+            onProgress: ({ message: progressMessage }) => {
               setProgress(progressMessage);
               updateImage(id, { statusText: progressMessage });
             },
-            controller.signal,
-          );
-          updateImage(id, { url: urls[0], status: 'success', statusText: undefined });
+            signal: controller.signal,
+          });
+          if (!frames[0]) throw new Error('This frame was not returned. Please retry.');
+          updateImage(id, { url: frames[0].url, status: 'success', statusText: undefined });
         } else {
           setProgress(`Regenerating frame ${id} (concept only)…`);
           const { url } = await generateConceptImage(
@@ -520,8 +539,10 @@ const App: React.FC = () => {
         </main>
         <footer className="mt-8 text-center text-xs leading-relaxed text-gray-500">
           100% free — no signup, no key, no payment. Face matching by free Hugging Face
-          Spaces (PuLID / PhotoMaker V2): main face matched, partner AI-generated, small
-          shared daily GPU quota. Concept-only frames by Pollinations: faces not matched.
+          Spaces (DreamO by ByteDance first, then Qwen Image Edit, PuLID-FLUX and
+          fallbacks): main face matched, partner AI-generated except on the Qwen edit
+          step, about 2 free GPU minutes per visitor per day. Concept-only frames by
+          Pollinations: faces not matched.
         </footer>
       </div>
     </div>

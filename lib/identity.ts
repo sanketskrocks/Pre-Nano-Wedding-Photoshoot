@@ -1,56 +1,239 @@
 /**
- * Face-matched generation via free Hugging Face identity Spaces — pure
- * helpers (unit-tested). Network code lives in
+ * Face-matched generation via free Hugging Face identity/edit Spaces —
+ * pure helpers (unit-tested). Network code lives in
  * services/identityService.ts.
  *
- * Verified live 2026-12-26 (anonymous, CORS allows the GitHub Pages
- * origin): yanze/PuLID and TencentARC/PhotoMaker-V2 are running and
- * accept anonymous upload + queue join. Both run on ZeroGPU, whose
- * unauthenticated quota is a small shared daily pool (~2 min/day per
- * IP), so a run can be refused with a quota error — the UI must say so
- * honestly and offer the concept-only fallback. InstantID
- * (InstantX/InstantID) returned exactly that quota error in testing.
+ * Engine chain (v0.6.0, chosen by live tests 2026-12-26 — the old
+ * PuLID-SDXL output was rejected for waxy, dated realism):
+ *   1. ByteDance DreamO (FLUX, "id" task) — primary, 1 frame per call,
+ *      clear realism step-change in testing.
+ *   2. Qwen-Image-Edit-2511-Fast (linoyts) — image EDIT, so it can
+ *      preserve BOTH faces of a couple photo best-effort.
+ *   3. PuLID-FLUX (yanze) — FLUX identity model.
+ *   4. PuLID-SDXL (yanze) then PhotoMaker V2 (TencentARC) — last-resort
+ *      batch fill only (one call, up to 4 samples, lower realism).
+ * Concept/random faces are NEVER substituted silently: if every
+ * provider refuses, the UI says so and keeps any partial frames.
  *
- * Identity models preserve ONE identity (the largest/clearest face in
- * the uploaded photo). The partner in a couple frame is AI-generated;
- * the UI never claims both faces are matched.
+ * All providers run on ZeroGPU. Anonymous quota is ~2 GPU-minutes/day
+ * per visitor IP and resets ~24h after first use, so a provider can
+ * refuse mid-set; the chain then moves to the next provider for the
+ * remaining frames and partial results are kept. Quota refusal often
+ * surfaces as a bare SSE `event: error / data: null` with no message.
+ *
+ * Identity models (DreamO/PuLID/PhotoMaker) preserve ONE identity —
+ * the largest/clearest face; the partner is AI-generated. Only the
+ * Qwen edit step works from the whole photo and can keep both faces.
+ * The UI never claims both faces are matched as a guarantee.
  */
 
+export type IdentityProviderId = 'dreamo' | 'qwen2511' | 'pulid-flux' | 'pulid' | 'photomaker';
+
 export interface IdentityProvider {
-  id: 'pulid' | 'photomaker';
+  id: IdentityProviderId;
   label: string;
+  shortLabel: string;
   baseUrl: string;
   endpoint: string;
   spaceUrl: string;
+  /** 'per-frame': one call per frame. 'batch': one call fills the set. */
+  kind: 'per-frame' | 'batch';
+  /** True only for the Qwen edit step (works from the whole photo). */
+  preservesBothFaces: boolean;
 }
 
 export const IDENTITY_PROVIDERS: IdentityProvider[] = [
   {
+    id: 'dreamo',
+    label: 'DreamO (Hugging Face Space by ByteDance)',
+    shortLabel: 'DreamO',
+    baseUrl: 'https://bytedance-dreamo.hf.space',
+    endpoint: 'generate_image',
+    spaceUrl: 'https://huggingface.co/spaces/ByteDance/DreamO',
+    kind: 'per-frame',
+    preservesBothFaces: false,
+  },
+  {
+    id: 'qwen2511',
+    label: 'Qwen-Image-Edit-2511-Fast (Hugging Face Space by linoyts)',
+    shortLabel: 'Qwen Image Edit',
+    baseUrl: 'https://linoyts-qwen-image-edit-2511-fast.hf.space',
+    endpoint: 'infer',
+    spaceUrl: 'https://huggingface.co/spaces/linoyts/Qwen-Image-Edit-2511-Fast',
+    kind: 'per-frame',
+    preservesBothFaces: true,
+  },
+  {
+    id: 'pulid-flux',
+    label: 'PuLID-FLUX (Hugging Face Space by yanze)',
+    shortLabel: 'PuLID-FLUX',
+    baseUrl: 'https://yanze-pulid-flux.hf.space',
+    endpoint: 'generate_image',
+    spaceUrl: 'https://huggingface.co/spaces/yanze/PuLID-FLUX',
+    kind: 'per-frame',
+    preservesBothFaces: false,
+  },
+  {
     id: 'pulid',
     label: 'PuLID (Hugging Face Space by yanze)',
+    shortLabel: 'PuLID',
     baseUrl: 'https://yanze-pulid.hf.space',
     endpoint: 'run',
     spaceUrl: 'https://huggingface.co/spaces/yanze/PuLID',
+    kind: 'batch',
+    preservesBothFaces: false,
   },
   {
     id: 'photomaker',
     label: 'PhotoMaker V2 (Hugging Face Space by TencentARC)',
+    shortLabel: 'PhotoMaker V2',
     baseUrl: 'https://tencentarc-photomaker-v2.hf.space',
     endpoint: 'generate_image',
     spaceUrl: 'https://huggingface.co/spaces/TencentARC/PhotoMaker-V2',
+    kind: 'batch',
+    preservesBothFaces: false,
   },
 ];
+
+/** Names every Space the photo may be uploaded to (consent/privacy copy). */
+export const IDENTITY_SPACE_NAMES =
+  'DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX and PuLID by yanze, or PhotoMaker V2 by TencentARC';
 
 export const IDENTITY_NEGATIVE_PROMPT =
   'flaws in the eyes, flaws in the face, lowres, low quality, worst quality, ' +
   'text, watermark, deformed, mutated, ugly, disfigured, bad hands, extra fingers, blurry';
 
 /**
- * PuLID /run argument order (verified against /gradio_api/info):
+ * Anti-waxy negative for the FLUX engines: the rejected SDXL output
+ * looked airbrushed/plastic, so name that failure mode explicitly.
+ */
+export const ANTI_WAXY_NEGATIVE_PROMPT =
+  'waxy skin, plastic skin, airbrushed, CGI, 3d render, cartoon, illustration, ' +
+  'oversmoothed skin, beauty filter, deformed hands, extra fingers, missing fingers, ' +
+  'distorted face, asymmetric eyes, text, watermark, logo, low quality, blurry';
+
+/** Photorealism block appended to every FLUX identity prompt. */
+export const PHOTOREALISM_BLOCK =
+  'Shot on a full-frame camera with an 85mm lens at f/2.0, natural skin texture ' +
+  'with visible pores, realistic fabric weave and jewellery detail, soft natural ' +
+  'daylight, true-to-life colour, editorial wedding photography, sharp focus on ' +
+  'the faces, shallow depth of field.';
+
+/**
+ * Frontal-face direction: identity transfer is only verifiable (and
+ * strongest) when faces look at the camera. Profile shots hid the
+ * match in testing, so cap the angle at three-quarter.
+ */
+export const FRONTAL_FACE_INSTRUCTION =
+  'Both people look directly at the camera with faces clearly visible, ' +
+  'front-facing or at most a gentle three-quarter turn, never in profile, ' +
+  'faces large in the frame and in sharp focus.';
+
+/** Identity prompt for DreamO / PuLID-FLUX: base + frontal + photoreal. */
+export function buildIdentityFramePrompt(basePrompt: string): string {
+  return `${basePrompt.trim()}\n${FRONTAL_FACE_INSTRUCTION}\n${PHOTOREALISM_BLOCK}`;
+}
+
+/**
+ * Edit prompt for Qwen-Image-Edit: it edits the uploaded photo itself,
+ * so instruct it to keep BOTH people identical and only restyle the
+ * scene, outfits and pose around them.
+ */
+export function buildEditFramePrompt(basePrompt: string): string {
+  return (
+    'Edit this photo into the pre-wedding photograph described below. ' +
+    'Keep both people exactly the same: identical faces, hairstyles, skin tone ' +
+    'and build as in the original photo — do not change or beautify their faces. ' +
+    'Change only the background, outfits, lighting and pose as described.\n' +
+    `${basePrompt.trim()}\n${FRONTAL_FACE_INSTRUCTION}\n${PHOTOREALISM_BLOCK}`
+  );
+}
+
+function clampSeed(seed: number, max: number): number {
+  return Math.abs(Math.floor(seed)) % max;
+}
+
+/**
+ * DreamO /generate_image argument order (verified against
+ * /gradio_api/info): ref image 1, ref image 2, task 1, task 2, prompt,
+ * seed (string), width, height, ref_res, steps, guidance, true_cfg,
+ * cfg_start, cfg_end, negative, neg_guidance, first_step_guidance.
+ * Task "id" = identity preservation. ref_res 768 / steps 16 (up from
+ * the 512/12 defaults) for stronger face detail; 768×1152 portrait.
+ * Returns [image, preprocessing gallery, seed] — the gallery holds the
+ * extracted face crop and must NOT be shown as a frame.
+ */
+export function buildDreamOData(prompt: string, uploadedPath: string, seed: number): unknown[] {
+  return [
+    { path: uploadedPath },
+    null,
+    'id',
+    'ip',
+    prompt,
+    String(clampSeed(seed, 4_294_967_295)),
+    768, // width
+    1152, // height
+    768, // ref_res: higher = more identity detail from the reference
+    16, // steps (default 12)
+    4.5, // guidance
+    1, // true_cfg
+    0, // cfg_start_step
+    0, // cfg_end_step
+    ANTI_WAXY_NEGATIVE_PROMPT,
+    3.5, // neg_guidance
+    0, // first_step_guidance
+  ];
+}
+
+/**
+ * Qwen-Image-Edit-2511-Fast /infer argument order (verified):
+ * gallery of {image, caption}, prompt, seed, randomize, true_guidance,
+ * steps (4-step fast model), height, width, rewrite_prompt (off: our
+ * prompt already carries the identity instructions verbatim).
+ */
+export function buildQwenEditData(prompt: string, uploadedPath: string, seed: number): unknown[] {
+  return [
+    [{ image: { path: uploadedPath }, caption: null }],
+    prompt,
+    clampSeed(seed, 2_147_483_647),
+    false,
+    1.0, // true_guidance (fast-model default)
+    4, // steps
+    1152, // height
+    768, // width
+    false, // rewrite_prompt
+  ];
+}
+
+/**
+ * PuLID-FLUX /generate_image argument order (verified): prompt, ID
+ * image, start_step, guidance, seed (string), true_cfg, width, height,
+ * steps, id_weight, negative, timestep_to_start_cfg, max_seq_len.
+ * Returns [image, seed, output text].
+ */
+export function buildPuLIDFluxData(prompt: string, uploadedPath: string, seed: number): unknown[] {
+  return [
+    prompt,
+    { path: uploadedPath },
+    0, // start_step: insert identity from the first step
+    4, // guidance
+    String(clampSeed(seed, 4_294_967_295)),
+    1, // true_cfg
+    768, // width
+    1152, // height
+    24, // steps (default 28; 24 keeps the free-GPU run shorter)
+    1.0, // id_weight: strongest identity
+    ANTI_WAXY_NEGATIVE_PROMPT,
+    1, // timestep_to_start_cfg
+    512, // max_sequence_length
+  ];
+}
+
+/**
+ * PuLID-SDXL /run argument order (verified against /gradio_api/info):
  * main ID image, 3 auxiliary ID images, prompt, negative, CFG, samples,
- * seed, steps, height, width, ID scale, mode, ID mix.
- * One call returns up to 4 samples — important on the tiny anonymous
- * ZeroGPU quota: the whole set costs a single GPU run.
+ * seed, steps, height, width, ID scale, mode, ID mix. Last-resort batch
+ * fill: one call returns up to 4 samples for a single GPU run.
  */
 export function buildPuLIDData(
   prompt: string,
@@ -67,7 +250,7 @@ export function buildPuLIDData(
     IDENTITY_NEGATIVE_PROMPT,
     1.2, // CFG (recommended 1–1.5)
     Math.min(4, Math.max(1, Math.floor(samples))),
-    Math.abs(Math.floor(seed)) % 4_294_967_295,
+    clampSeed(seed, 4_294_967_295),
     4, // steps (lightning model)
     1152, // height
     768, // width
@@ -100,7 +283,7 @@ export function buildPhotoMakerData(
     20, // style strength % (low = stronger identity)
     Math.min(4, Math.max(1, Math.floor(outputs))),
     5, // guidance
-    Math.abs(Math.floor(seed)) % 2_147_483_647,
+    clampSeed(seed, 2_147_483_647),
     false, // doodle control off
     null, // canvas
     0.7, // adapter conditioning scale
@@ -108,28 +291,83 @@ export function buildPhotoMakerData(
   ];
 }
 
+/** Payload builder dispatch used by the service. */
+export function buildProviderData(
+  provider: IdentityProvider,
+  prompt: string,
+  uploadedPath: string,
+  seed: number,
+  samples: number,
+): unknown[] {
+  switch (provider.id) {
+    case 'dreamo':
+      return buildDreamOData(prompt, uploadedPath, seed);
+    case 'qwen2511':
+      return buildQwenEditData(prompt, uploadedPath, seed);
+    case 'pulid-flux':
+      return buildPuLIDFluxData(prompt, uploadedPath, seed);
+    case 'pulid':
+      return buildPuLIDData(prompt, uploadedPath, seed, samples);
+    case 'photomaker':
+      return buildPhotoMakerData(prompt, uploadedPath, seed, samples);
+  }
+}
+
+export type IdentityErrorKind = 'quota' | 'face' | 'other';
+
+/**
+ * Classify a provider failure. A missing/empty detail is the observed
+ * ZeroGPU quota refusal shape (SSE `event: error / data: null`), so it
+ * classifies as quota rather than a mystery error.
+ */
+export function classifyIdentityError(message: string | null | undefined): IdentityErrorKind {
+  if (!message || !message.trim() || message.trim() === 'null') return 'quota';
+  if (/zerogpu|quota|runs limit|gpu limit|exceeded.*limit|too many requests|rate.?limit/i.test(message)) {
+    return 'quota';
+  }
+  if (/no face|face.*not.*detect|could not detect|face.*not.*found/i.test(message)) return 'face';
+  return 'other';
+}
+
 /** True when an error message is the ZeroGPU anonymous-quota refusal. */
 export function isQuotaError(message: string | null | undefined): boolean {
-  if (!message) return false;
-  return /zerogpu|quota|runs limit|gpu limit/i.test(message);
+  return classifyIdentityError(message) === 'quota' && Boolean(message?.trim());
 }
+
+export const QUOTA_EXPLANATION =
+  'The free face-matching services run on a shared free GPU pool of about ' +
+  '2 minutes per day for each visitor, and that allowance is used up for now ' +
+  '(it resets roughly 24 hours after first use). Nothing was charged. ' +
+  'Try again later — or use Concept-only mode meanwhile, noting concept ' +
+  'frames do not match your faces.';
 
 /** Honest, user-facing explanation for identity-generation failures. */
 export function friendlyIdentityError(message: string | null | undefined): string {
-  if (isQuotaError(message)) {
-    return (
-      'The free face-matching service has used up its anonymous GPU quota ' +
-      'for now (it resets about once a day). Your photo was not charged or ' +
-      'stored by this app. Try again later, or use Concept-only mode — ' +
-      'note concept frames do not match your faces.'
-    );
-  }
-  if (message && /no face|face.*not.*detect|could not detect/i.test(message)) {
+  const kind = classifyIdentityError(message);
+  if (kind === 'quota') return QUOTA_EXPLANATION;
+  if (kind === 'face') {
     return 'No clear face was found in that photo. Upload a clear, front-facing photo where the main face is large and sharp.';
   }
   return message?.trim()
     ? `Face-matched generation failed: ${message.trim()}`
     : 'Face-matched generation failed. Please try again.';
+}
+
+/** Error carrying its classification so the chain can decide to move on. */
+export class IdentityGenerationError extends Error {
+  readonly kind: IdentityErrorKind;
+  readonly quota: boolean;
+  constructor(message: string) {
+    super(friendlyIdentityError(message));
+    this.name = 'IdentityGenerationError';
+    this.kind = classifyIdentityError(message);
+    this.quota = this.kind === 'quota';
+  }
+}
+
+export function errorKindOf(error: unknown): IdentityErrorKind {
+  if (error instanceof IdentityGenerationError) return error.kind;
+  return classifyIdentityError(error instanceof Error ? error.message : null);
 }
 
 interface FileDataLike {
@@ -167,6 +405,101 @@ export function extractImageUrls(output: unknown, baseUrl: string): string[] {
   };
   visit(output);
   return urls;
+}
+
+/**
+ * Provider-aware extraction. DreamO returns [image, preprocessing
+ * gallery, seed] — the gallery contains the extracted face crop, which
+ * must never be shown as a generated frame, so only element 0 counts.
+ * PuLID-FLUX returns [image, seed, text]; Qwen returns [gallery, seed].
+ * Batch providers return their samples as the whole output.
+ */
+export function extractProviderImageUrls(
+  provider: IdentityProvider,
+  output: unknown,
+  baseUrl: string,
+): string[] {
+  if (provider.kind === 'per-frame' && Array.isArray(output)) {
+    return extractImageUrls(output[0], baseUrl);
+  }
+  return extractImageUrls(output, baseUrl);
+}
+
+export interface ChainFrameResult {
+  url: string;
+  provider: IdentityProvider;
+}
+
+export interface ChainOutcome {
+  /** One slot per requested frame; null where every provider refused. */
+  frames: (ChainFrameResult | null)[];
+  /** Last error seen per provider that failed, for honest reporting. */
+  failures: { provider: IdentityProvider; error: unknown }[];
+}
+
+/**
+ * Quota-aware provider chain (pure orchestration; network attempts are
+ * injected). Per-frame providers generate one frame per call with a
+ * varied seed/pose; on a quota (or no-face) refusal the provider is
+ * abandoned and the NEXT provider takes the remaining frames — partial
+ * results are always kept. Batch providers fill all remaining frames
+ * in one call as a last resort. Never substitutes concept faces.
+ */
+export async function runIdentityChain(options: {
+  frameCount: number;
+  providers: IdentityProvider[];
+  attemptFrame: (provider: IdentityProvider, frameIndex: number) => Promise<string>;
+  attemptBatch: (provider: IdentityProvider, frameIndices: number[]) => Promise<string[]>;
+  onFrame?: (frameIndex: number, result: ChainFrameResult) => void;
+  onProviderFailure?: (provider: IdentityProvider, error: unknown, remaining: number) => void;
+  isAborted?: () => boolean;
+}): Promise<ChainOutcome> {
+  const frames: (ChainFrameResult | null)[] = Array.from({ length: options.frameCount }, () => null);
+  const failures: ChainOutcome['failures'] = [];
+  const remaining = () => frames.map((f, i) => (f ? -1 : i)).filter((i) => i >= 0);
+
+  for (const provider of options.providers) {
+    let todo = remaining();
+    if (todo.length === 0) break;
+    if (options.isAborted?.()) break;
+
+    if (provider.kind === 'batch') {
+      try {
+        const urls = await options.attemptBatch(provider, todo);
+        urls.slice(0, todo.length).forEach((url, i) => {
+          const result = { url, provider };
+          frames[todo[i]] = result;
+          options.onFrame?.(todo[i], result);
+        });
+      } catch (error) {
+        if (options.isAborted?.()) throw error;
+        failures.push({ provider, error });
+        options.onProviderFailure?.(provider, error, remaining().length);
+      }
+      continue;
+    }
+
+    for (const frameIndex of todo) {
+      if (options.isAborted?.()) break;
+      try {
+        const url = await options.attemptFrame(provider, frameIndex);
+        const result = { url, provider };
+        frames[frameIndex] = result;
+        options.onFrame?.(frameIndex, result);
+      } catch (error) {
+        if (options.isAborted?.()) throw error;
+        failures.push({ provider, error });
+        options.onProviderFailure?.(provider, error, remaining().length);
+        // Quota/no-face refusals will repeat on every frame: stop
+        // burning attempts on this provider, hand the rest onwards.
+        if (errorKindOf(error) !== 'other') break;
+      }
+    }
+    todo = remaining();
+    if (todo.length === 0) break;
+  }
+
+  return { frames, failures };
 }
 
 export interface SseEvent {

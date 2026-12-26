@@ -22,26 +22,33 @@ real frames with your main face preserved, and exports the same way.*
 
 ## How face matching works (honestly)
 
-- **Face-matched mode (default)** sends your photo + prompt to a free
-  Hugging Face identity Space — [PuLID](https://huggingface.co/spaces/yanze/PuLID)
-  first, [PhotoMaker V2](https://huggingface.co/spaces/TencentARC/PhotoMaker-V2)
-  as fallback. No account, key or payment is needed; the app calls their
-  anonymous Gradio queue API from your browser.
+- **Face-matched mode (default)** sends your photo + one prompt per
+  frame to a chain of free Hugging Face Spaces, best realism first:
+  [DreamO](https://huggingface.co/spaces/ByteDance/DreamO) (ByteDance,
+  FLUX identity model) → [Qwen-Image-Edit-2511-Fast](https://huggingface.co/spaces/linoyts/Qwen-Image-Edit-2511-Fast)
+  (image edit) → [PuLID-FLUX](https://huggingface.co/spaces/yanze/PuLID-FLUX)
+  → [PuLID](https://huggingface.co/spaces/yanze/PuLID) /
+  [PhotoMaker V2](https://huggingface.co/spaces/TencentARC/PhotoMaker-V2)
+  as last-resort batch fill. No account, key or payment; the app calls
+  their anonymous Gradio queue API from your browser.
 - Identity models preserve **one identity: the largest, clearest face**
-  in your photo. In a couple photo, that person is matched and the
-  partner is AI-generated. We never claim both faces are exact — no
-  free model can do that today.
-- The Spaces run on Hugging Face ZeroGPU. Anonymous quota is a small
-  shared daily pool (about 2 GPU-minutes/day per IP), so a run can
-  occasionally be refused. The app tries the second service, then tells
-  you plainly and offers concept-only mode. Quota resets about daily.
-- One call returns all 4 variations, so a set costs a single GPU run.
+  in your photo; the partner is AI-generated. The Qwen edit step works
+  from the whole photo and can keep **both faces**, best-effort. We
+  never guarantee both faces exact — no free model can promise that.
+- Prompts keep both faces front-facing (never profile) with a
+  photorealism block and anti-waxy negative, after the earlier SDXL
+  engine was rejected for plastic-looking skin.
+- The Spaces run on Hugging Face ZeroGPU: anonymous quota is about
+  **2 GPU-minutes/day per visitor**, resetting roughly 24 hours after
+  first use. If a service refuses mid-set, the app moves to the next
+  one for the remaining frames and keeps finished frames — partial
+  results are shown, never silently replaced with random faces.
 
 ## Modes
 
 | Mode | Cost | Faces | Speed |
 | --- | --- | --- | --- |
-| **Face-matched** (default) | Free, no signup/key | Main face matched; partner AI-generated | 1–3 min, small daily quota |
+| **Face-matched** (default) | Free, no signup/key | Main face matched (both faces on Qwen edit step) | ~30s/frame, ~2 GPU-min/day quota |
 | **Concept only** | Free, no signup/key | Generic AI people — **not matched** | ~1 image / 45s, small watermark, 432×768 |
 | **Instant preview** | Free | Placeholder cards | Instant |
 
@@ -94,9 +101,11 @@ npm run preview    # preview the production build
 2. You select a scene and outfit from `constants.ts`.
 3. `lib/prompt.ts` builds the prompt: shared instructions lock scene,
    outfit and lighting; poses vary across the set.
-4. Face mode: `services/identityService.ts` uploads the photo to the
-   PuLID Space and joins its anonymous queue — one call, 4 samples.
-   On quota/error it tries PhotoMaker V2, then reports honestly.
+4. Face mode: `services/identityService.ts` uploads the photo to
+   DreamO and generates one frame per call (varied seed/pose). On a
+   quota refusal it hands the remaining frames to Qwen Image Edit,
+   then PuLID-FLUX, then the PuLID-SDXL/PhotoMaker batch fill, keeping
+   partial results and reporting honestly.
 5. Concept mode: `services/freeImageService.ts` queues Pollinations
    requests one at a time, respecting the ~45s anonymous limit with
    visible countdowns and automatic retries.
@@ -117,7 +126,7 @@ lib/contactSheet.ts        contact-sheet layout + canvas composition
 lib/filenames.ts           download filename sanitisation (pure, tested)
 lib/favourites.ts          favourite combos + storage parsing (pure, tested)
 lib/brief.ts               concept-brief Markdown builder (pure, tested)
-services/identityService.ts  PuLID / PhotoMaker V2 Gradio queue client
+services/identityService.ts  DreamO/Qwen/PuLID Gradio queue client + chain
 services/freeImageService.ts Pollinations concept generator client
 tests/                     Vitest unit tests for everything in lib/
 ```
@@ -125,10 +134,12 @@ tests/                     Vitest unit tests for everything in lib/
 ## Privacy
 
 - **Face-matched mode:** your photo is uploaded to a free Hugging Face
-  Space (PuLID by yanze, or PhotoMaker V2 by TencentARC) only to
-  generate your frames. This app stores nothing; the Space processes
-  the image on Hugging Face infrastructure. Only upload photos of
-  people who consented.
+  Space (DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by linoyts,
+  PuLID-FLUX / PuLID by yanze, or PhotoMaker V2 by TencentARC — fallback
+  may use more than one) only to generate your frames, after you tick
+  the permission box naming them. This app stores nothing; the Spaces
+  process the image on Hugging Face infrastructure. Only upload photos
+  of people who consented.
 - **Concept / preview modes:** your photo never leaves your browser.
   Concept prompts (scene/outfit/pose text, no photo) go to Pollinations.
 - Favourites are stored in your browser's localStorage only.
@@ -136,9 +147,9 @@ tests/                     Vitest unit tests for everything in lib/
 
 ## Project status
 
-Early-stage and actively maintained. v0.5.0 removes keys/payment
-entirely: free face-matched generation via PuLID/PhotoMaker, free
-concept-only fallback via Pollinations, instant preview. See
+Early-stage and actively maintained. v0.6.0 upgrades the face engine
+to DreamO (FLUX) with Qwen/PuLID fallbacks for realistic skin and
+stronger face matching — still 100% free, no keys/payment. See
 `CHANGELOG.md` and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Contributing

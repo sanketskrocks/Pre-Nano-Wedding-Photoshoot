@@ -90,7 +90,7 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
       {images.length > 0 && mode !== 'preview' && (
         <p className="mt-4 text-center text-[11px] leading-relaxed text-gray-400">
           {mode === 'face'
-            ? 'Face matching by free Hugging Face Spaces (PuLID / PhotoMaker V2). Main face matched; partner AI-generated.'
+            ? 'Face matching by free Hugging Face Spaces (DreamO first, then Qwen Image Edit, PuLID-FLUX and fallbacks). Main face matched; partner AI-generated except on the Qwen edit step.'
             : 'Concept frames by Pollinations (free). Faces are generic AI people — not matched to your photo.'}
         </p>
       )}

@@ -15,7 +15,7 @@ impact you observed. You should receive a response within a reasonable time.
 
 This app has no accounts, keys or payment. In face-matched mode the
 user's photo is uploaded from their browser to a free Hugging Face Space
-(PuLID, or PhotoMaker V2 as fallback) only after explicit consent in the
-UI. In concept/preview modes the photo never leaves the browser; concept
+(DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX / PuLID by yanze, or PhotoMaker V2 by TencentARC) only after explicit consent in the UI, which names those
+Spaces. Fallback may upload it to more than one of them in a single run. In concept/preview modes the photo never leaves the browser; concept
 prompts go to Pollinations. Never commit photos of real people, secrets,
 or `.env` files to this repository.

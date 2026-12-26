@@ -17,8 +17,8 @@ npm run dev
 ```
 
 No keys or environment setup: generation uses free public services
-(PuLID / PhotoMaker V2 Spaces for face matching, Pollinations for
-concept-only frames).
+(DreamO / Qwen-Image-Edit / PuLID Hugging Face Spaces for face
+matching, Pollinations for concept-only frames).
 
 ## Pull requests
 
