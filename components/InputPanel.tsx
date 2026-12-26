@@ -6,6 +6,9 @@ import { Spinner } from './Spinner';
 import { FavouritesPanel } from './FavouritesPanel';
 import { FavouriteCombo } from '../lib/favourites';
 import { GenerationMode, SceneKey, OutfitKey, Message } from '../types';
+import { sceneOptions, outfitOptions } from '../constants';
+import { sceneTitle } from '../lib/sceneArt';
+import { Icon } from './Icon';
 
 interface InputPanelProps {
   onPhotoChange: (photo: Blob | null) => void;
@@ -33,54 +36,38 @@ interface InputPanelProps {
 const MODES: Array<{ id: GenerationMode; label: string; hint: string }> = [
   {
     id: 'face',
-    label: 'Face-matched (free)',
-    hint: 'Your main face, matched by a free FLUX identity model (DreamO). No signup, key or payment.',
+    label: 'Face-matched',
+    hint: 'Your main face, matched by a free FLUX identity model (DreamO). No signup, key or payment. Free GPU allowance is about 2 minutes/day per visitor — if a service refuses mid-set, the next free service finishes the remaining frames and finished ones are kept.',
   },
   {
     id: 'concept',
     label: 'Concept only',
-    hint: 'Free text-to-image. Faces are generic AI people — NOT matched to your photo.',
+    hint: 'Free text-to-image, about 1 image every 45 seconds, small watermark. Faces are generic AI people — NOT matched to your photo, which is never uploaded.',
   },
   {
     id: 'preview',
-    label: 'Instant preview',
-    hint: 'Placeholder cards, instant. Explore scenes, outfits, downloads.',
+    label: 'Preview',
+    hint: 'Instant placeholder cards. Explore scenes, outfits, prompts and downloads with no generation.',
   },
 ];
 
+/** Left control rail: mode, reference, presets, outfits, sticky composer. */
 export const InputPanel: React.FC<InputPanelProps> = ({
-  onPhotoChange,
-  hasPhoto,
-  selectedScene,
-  onSceneChange,
-  selectedOutfit,
-  onOutfitChange,
-  onGenerate,
-  onCancel,
-  isGenerating,
-  progress,
-  showMessage,
-  mode,
-  onModeChange,
-  consent,
-  onConsentChange,
-  favourites,
-  currentIsFavourite,
-  onSaveFavourite,
-  onApplyFavourite,
-  onRemoveFavourite,
+  onPhotoChange, hasPhoto, selectedScene, onSceneChange, selectedOutfit, onOutfitChange,
+  onGenerate, onCancel, isGenerating, progress, showMessage, mode, onModeChange,
+  consent, onConsentChange, favourites, currentIsFavourite, onSaveFavourite,
+  onApplyFavourite, onRemoveFavourite,
 }) => {
   const sceneOutfitReady = selectedScene !== '' && selectedOutfit !== '';
-  const isReady =
-    mode === 'face' ? sceneOutfitReady && hasPhoto && consent : sceneOutfitReady;
+  const isReady = mode === 'face' ? sceneOutfitReady && hasPhoto && consent : sceneOutfitReady;
 
   return (
-    <div className="lg:w-1/2 space-y-6">
-      <div className="rounded-xl border border-pink-200 bg-pink-50 px-4 py-3">
-        <p id="modeLabel" className="text-sm font-semibold text-gray-800 mb-2">
-          Generation mode — always free
+    <div>
+      <section className="section" aria-label="Generation mode">
+        <p className="eyebrow" id="modeLabel">
+          <Icon name="wand" size={13} /> Engine · always free
         </p>
-        <div role="radiogroup" aria-labelledby="modeLabel" className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3">
+        <div className="segmented" role="radiogroup" aria-labelledby="modeLabel">
           {MODES.map((option) => (
             <button
               key={option.id}
@@ -88,116 +75,134 @@ export const InputPanel: React.FC<InputPanelProps> = ({
               role="radio"
               aria-checked={mode === option.id}
               onClick={() => onModeChange(option.id)}
-              className={`rounded-lg border px-2 py-2 text-xs font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 ${
-                mode === option.id
-                  ? 'border-pink-600 bg-pink-600 text-white'
-                  : 'border-pink-200 bg-white text-gray-700 hover:border-pink-400'
-              }`}
             >
               {option.label}
             </button>
           ))}
         </div>
-        <p className="mt-2 text-xs text-gray-600" aria-live="polite">
+        <p className="hint" aria-live="polite">
           {MODES.find((option) => option.id === mode)?.hint}
         </p>
-        {mode === 'face' && (
-          <p className="mt-1 text-xs text-gray-600">
-            Free GPU allowance is about 2 minutes per day per visitor, so a service
-            can refuse mid-set — the app moves to the next free service for the
-            remaining frames and keeps finished ones. Each frame takes under a
-            minute or so; quota resets roughly 24 hours after first use.
-          </p>
-        )}
-        {mode === 'concept' && (
-          <p className="mt-1 text-xs text-gray-600">
-            About 1 image every 45 seconds, small watermark, 432×768. Your photo is
-            never uploaded in this mode.
-          </p>
-        )}
-      </div>
+      </section>
 
-      <ImageUploader onPhotoChange={onPhotoChange} showMessage={showMessage} optional={mode !== 'face'} />
-      <SceneSelector selectedScene={selectedScene} onSceneChange={onSceneChange} />
-      <OutfitSelector selectedOutfit={selectedOutfit} onOutfitChange={onOutfitChange} />
-      <FavouritesPanel
-        favourites={favourites}
-        canSave={sceneOutfitReady}
-        alreadySaved={currentIsFavourite}
-        onSave={onSaveFavourite}
-        onApply={onApplyFavourite}
-        onRemove={onRemoveFavourite}
-      />
+      <section className="section" aria-label="Your reference photo">
+        <p className={`eyebrow${hasPhoto ? ' done' : ''}`}>
+          <span className="step">{hasPhoto ? <Icon name="check" size={11} /> : '1'}</span>
+          Reference photo{mode !== 'face' ? ' · optional' : ''}
+        </p>
+        <ImageUploader onPhotoChange={onPhotoChange} showMessage={showMessage} optional={mode !== 'face'} />
+      </section>
+
+      <section className="section" aria-label="Scene presets">
+        <p className={`eyebrow${selectedScene ? ' done' : ''}`}>
+          <span className="step">{selectedScene ? <Icon name="check" size={11} /> : '2'}</span>
+          Scene preset
+        </p>
+        <SceneSelector selectedScene={selectedScene} onSceneChange={onSceneChange} />
+      </section>
+
+      <section className="section" aria-label="Outfit direction">
+        <p className={`eyebrow${selectedOutfit ? ' done' : ''}`}>
+          <span className="step">{selectedOutfit ? <Icon name="check" size={11} /> : '3'}</span>
+          Outfit
+        </p>
+        <OutfitSelector selectedOutfit={selectedOutfit} onOutfitChange={onOutfitChange} />
+      </section>
+
+      <section className="section">
+        <FavouritesPanel
+          favourites={favourites}
+          canSave={sceneOutfitReady}
+          alreadySaved={currentIsFavourite}
+          onSave={onSaveFavourite}
+          onApply={onApplyFavourite}
+          onRemove={onRemoveFavourite}
+        />
+      </section>
 
       {mode === 'face' && (
-        <label className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
-          <input
-            type="checkbox"
-            checked={consent}
-            onChange={(event) => onConsentChange(event.target.checked)}
-            className="mt-0.5 h-4 w-4 shrink-0 accent-pink-600"
-          />
-          <span>
-            I have permission to use this photo. I understand it will be{' '}
-            <strong>uploaded to a free Hugging Face Space</strong> (DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX / PuLID by yanze, or PhotoMaker V2 by TencentARC) only to
-            generate my frames, the main face will be matched, and the partner in
-            couple frames is AI-generated (the Qwen edit step can also keep the
-            partner's face).
-          </span>
-        </label>
+        <section className="section" aria-label="Photo permission">
+          <label className="consent">
+            <input
+              type="checkbox"
+              checked={consent}
+              onChange={(event) => onConsentChange(event.target.checked)}
+            />
+            <span>
+              I have permission to use this photo. It will be{' '}
+              <strong>uploaded to a free Hugging Face Space</strong> (DreamO by ByteDance,
+              Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX / PuLID by yanze, or
+              PhotoMaker V2 by TencentARC) only to generate my frames. The main face is
+              matched; the partner is AI-generated (the Qwen edit step can also keep the
+              partner&rsquo;s face).
+            </span>
+          </label>
+        </section>
       )}
 
-      <button
-        type="button"
-        onClick={onGenerate}
-        aria-label={
-          mode === 'face'
-            ? 'Generate four face-matched photoshoot frames for free'
-            : mode === 'concept'
-              ? 'Generate four concept-only frames, faces not matched'
-              : 'Generate instant preview placeholder set'
-        }
-        className="w-full flex items-center justify-center bg-pink-600 text-white font-bold py-3 rounded-xl hover:bg-pink-700 transition duration-200 shadow-lg shadow-pink-200 disabled:opacity-50 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500 focus-visible:ring-offset-2"
-        disabled={!isReady || isGenerating}
-      >
-        {isGenerating ? (
-          <>
-            <Spinner />
-            <span className="ml-3">{progress ?? 'Generating…'}</span>
-          </>
-        ) : mode === 'face' ? (
-          <span>Generate 4 Face-Matched Frames — Free ✨</span>
-        ) : mode === 'concept' ? (
-          <span>Generate 4 Concept Frames (faces not matched)</span>
-        ) : (
-          <span>Generate Instant Preview ✨</span>
-        )}
-      </button>
-      {isGenerating && (
-        <button
-          type="button"
-          onClick={onCancel}
-          className="w-full rounded-xl border border-gray-300 bg-white py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-500"
-        >
-          Cancel generation
-        </button>
-      )}
-      {!isReady && !isGenerating && (
-        <p className="text-xs text-gray-500 text-center" aria-live="polite">
-          {mode === 'face'
-            ? !hasPhoto
-              ? 'Upload a clear photo, pick a scene and outfit, and tick the permission box.'
-              : !sceneOutfitReady
-                ? 'Pick a scene and an outfit.'
-                : 'Tick the permission box to generate.'
-            : 'Pick a scene and an outfit to generate.'}
-        </p>
-      )}
-      {isGenerating && progress && (
-        <p className="text-xs text-gray-500 text-center" aria-live="polite">
-          {progress}
-        </p>
-      )}
+      <div className="composer">
+        <div className="composer-card">
+          <div className="composer-summary" aria-label="Current generation setup">
+            <span className="tag">{mode === 'face' ? 'Face-matched · 9:16 ×4' : mode === 'concept' ? 'Concept · 9:16 ×4' : 'Preview ×4'}</span>
+            {selectedScene && <span className="tag">{sceneTitle(sceneOptions[selectedScene].description)}</span>}
+            {selectedOutfit && <span className="tag">{outfitOptions[selectedOutfit].name}</span>}
+            <span>Free</span>
+          </div>
+          <button
+            type="button"
+            className="btn-generate"
+            onClick={onGenerate}
+            disabled={!isReady || isGenerating}
+            aria-label={
+              mode === 'face'
+                ? 'Generate four face-matched photoshoot frames for free'
+                : mode === 'concept'
+                  ? 'Generate four concept-only frames, faces not matched'
+                  : 'Generate instant preview placeholder set'
+            }
+          >
+            {isGenerating ? (
+              <>
+                <Spinner />
+                <span>Generating…</span>
+              </>
+            ) : (
+              <>
+                <Icon name="sparkles" size={18} />
+                <span>
+                  {mode === 'face'
+                    ? 'Generate 4 frames'
+                    : mode === 'concept'
+                      ? 'Generate concept frames'
+                      : 'Generate preview'}
+                </span>
+              </>
+            )}
+          </button>
+          {isGenerating && (
+            <button type="button" className="btn-cancel" onClick={onCancel}>
+              Cancel generation
+            </button>
+          )}
+          {isGenerating && progress ? (
+            <p className="progress-line" aria-live="polite">{progress}</p>
+          ) : !isReady ? (
+            <p className="composer-note" aria-live="polite">
+              {mode === 'face'
+                ? !hasPhoto
+                  ? 'Add a clear photo, pick a scene and outfit, tick permission.'
+                  : !sceneOutfitReady
+                    ? 'Pick a scene preset and an outfit.'
+                    : 'Tick the permission box to generate.'
+                : 'Pick a scene preset and an outfit to generate.'}
+            </p>
+          ) : (
+            <p className="composer-note">
+              <Icon name="shield" size={12} /> No signup · no key · no payment
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

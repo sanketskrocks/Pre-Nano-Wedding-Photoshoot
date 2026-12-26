@@ -3,6 +3,37 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.8.0] - 2026-12-26
+
+### Changed
+
+- **Complete studio redesign.** The light pink card-and-dropdown UI is
+  replaced with a dark, canvas-first studio modelled on modern AI
+  generation tools (Higgsfield/Krea/Midjourney patterns): near-black
+  chrome with hairline borders and one restrained champagne accent so
+  the frames carry the colour, slim top bar with honest free/no-key
+  status, left control rail (engine segmented control, reference-photo
+  card, visual scene preset cards with CSS art per category, outfit
+  chips with colour swatches, favourites chips, consent card) and a
+  sticky composer bar summarising the setup above the Generate button.
+- Gallery-first canvas: editorial headline, four-frame grid with hover
+  actions (download/regenerate), frame index badges and captions,
+  shimmer skeleton states with live queue text while generating,
+  honest error cards with retry, blurred lightbox, dark prompt sheet,
+  bottom toasts, and a session history strip of earlier frames.
+- Empty state shows the four shot-plan ghost frames (85/50/35/70mm)
+  and a 3-step explainer instead of a blank panel. Haldi preset +
+  outfit are pre-selected so the studio opens ready.
+- Mobile-first: canvas first, horizontally scrolling preset rail,
+  sticky bottom composer with safe-area padding. Accessibility kept:
+  focus rings, aria labels/pressed/checked, live regions, reduced
+  motion support, contrast-checked muted text.
+- No CSS framework and no new dependencies: hand-written design
+  system in `index.css` (Tailwind CDN removed, so the studio renders
+  identically offline), Fraunces italic display accents + Inter.
+  All modes, consent, quota honesty, downloads, prompt viewer,
+  favourites and retry behaviour preserved.
+
 ## [0.7.0] - 2026-12-26
 
 ### Changed

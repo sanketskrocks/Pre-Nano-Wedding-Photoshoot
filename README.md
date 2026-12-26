@@ -39,6 +39,18 @@ real frames with your main face preserved, and exports the same way.*
   photorealism block and anti-waxy negative, after the earlier SDXL
   engine was rejected for plastic-looking skin.
 
+## Studio interface (v0.8.0)
+
+A dark, canvas-first studio in the language of modern AI generation
+tools: slim top bar, left control rail (engine switch, reference
+photo, 24 visual scene preset cards, outfit chips, favourites), a
+sticky composer bar with the Generate action, and a gallery canvas
+with hover actions, shimmer generation states, lightbox, prompt
+sheet, contact-sheet/brief export and a session history strip.
+Hand-written CSS design system (`index.css`), no framework, no new
+dependencies; mobile-first with a scrolling preset rail and sticky
+bottom composer.
+
 ## Prompt system (v0.7.0)
 
 Generation quality is mostly prompt craft, so prompts are built like a

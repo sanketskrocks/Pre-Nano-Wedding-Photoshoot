@@ -12,12 +12,12 @@ import { buildFramePrompt, pickPoses } from './prompt';
  */
 
 const GRADIENTS: Array<[string, string]> = [
-  ['#831843', '#db2777'],
-  ['#1e3a8a', '#7c3aed'],
-  ['#7c2d12', '#f59e0b'],
-  ['#064e3b', '#10b981'],
-  ['#500724', '#f472b6'],
-  ['#111827', '#6b7280'],
+  ['#2a2113', '#8a6a2f'],
+  ['#141c2e', '#4a2f4f'],
+  ['#16241c', '#2f4a38'],
+  ['#1b2340', '#b45a2d'],
+  ['#10241f', '#b08a3e'],
+  ['#232323', '#55504a'],
 ];
 
 function escapeXml(text: string): string {
@@ -61,7 +61,7 @@ export function previewCardDataUri({ sceneDescription, outfitName, poseTitle, fr
     .map((line, i) => `<text x="270" y="${470 + i * 44}" font-size="34" font-weight="600" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${escapeXml(line)}</text>`)
     .join('');
   const sceneText = sceneLines
-    .map((line, i) => `<text x="270" y="${700 + i * 34}" font-size="24" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${escapeXml(line)}</text>`)
+    .map((line, i) => `<text x="270" y="${700 + i * 34}" font-size="24" fill="#e3b86b" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${escapeXml(line)}</text>`)
     .join('');
 
   const svg = [
@@ -73,11 +73,11 @@ export function previewCardDataUri({ sceneDescription, outfitName, poseTitle, fr
     '<circle cx="270" cy="300" r="86" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>',
     '<circle cx="270" cy="300" r="34" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>',
     `<text x="270" y="120" font-size="30" font-weight="800" letter-spacing="8" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">PREVIEW</text>`,
-    `<text x="270" y="162" font-size="21" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Placeholder concept card ${frameNumber} of 4</text>`,
+    `<text x="270" y="162" font-size="21" fill="#e3b86b" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Placeholder concept card ${frameNumber} of 4</text>`,
     poseText,
     sceneText,
     `<text x="270" y="800" font-size="24" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Outfit: ${escapeXml(outfitName)}</text>`,
-    '<text x="270" y="884" font-size="20" fill="#fbcfe8" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Free face-matched generation: no key, no payment</text>',
+    '<text x="270" y="884" font-size="20" fill="#e3b86b" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Free face-matched generation: no key, no payment</text>',
     '</svg>',
   ].join('');
 

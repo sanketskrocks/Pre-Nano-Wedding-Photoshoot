@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Header } from './components/Header';
 import { InputPanel } from './components/InputPanel';
-import { OutputPanel } from './components/OutputPanel';
+import { OutputPanel, type HistoryItem } from './components/OutputPanel';
 import { MessageBox } from './components/MessageBox';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { PromptModal } from './components/PromptModal';
@@ -48,8 +48,8 @@ interface SetSnapshot {
 const App: React.FC = () => {
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [consent, setConsent] = useState<boolean>(false);
-  const [selectedScene, setSelectedScene] = useState<SceneKey | ''>('');
-  const [selectedOutfit, setSelectedOutfit] = useState<OutfitKey | ''>('');
+  const [selectedScene, setSelectedScene] = useState<SceneKey | ''>('haldiMorning');
+  const [selectedOutfit, setSelectedOutfit] = useState<OutfitKey | ''>('haldiYellow');
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [progress, setProgress] = useState<string | null>(null);
@@ -73,6 +73,9 @@ const App: React.FC = () => {
     }
   });
   const [lastSet, setLastSet] = useState<SetSnapshot | null>(null);
+  const [history, setHistory] = useState<HistoryItem[]>([]);
+  const historyRef = useRef<HistoryItem[]>([]);
+  historyRef.current = history;
   const previewSeeded = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const imagesRef = useRef<GeneratedImage[]>([]);
@@ -92,9 +95,21 @@ const App: React.FC = () => {
 
   const replaceImages = useCallback((next: GeneratedImage[]) => {
     imagesRef.current.forEach((img) => {
-      if (!next.some((n) => n.url === img.url)) revokeBlobUrl(img.url);
+      if (!next.some((n) => n.url === img.url) && !historyRef.current.some((h) => h.url === img.url)) revokeBlobUrl(img.url);
     });
     setGeneratedImages(next);
+  }, []);
+
+  /** Keep finished frames in a session history strip (newest first). */
+  const snapshotHistory = useCallback((frames: GeneratedImage[]) => {
+    const items = frames
+      .filter((f) => f.status === 'success' && f.url)
+      .map((f) => ({ id: `${f.url}-${f.id}`, url: f.url!, label: f.title }));
+    if (items.length === 0) return;
+    setHistory((prev) => {
+      const seen = new Set(prev.map((h) => h.url));
+      return [...items.filter((i) => !seen.has(i.url)), ...prev].slice(0, 16);
+    });
   }, []);
 
   const updateImage = useCallback((id: number, patch: Partial<GeneratedImage>) => {
@@ -109,10 +124,11 @@ const App: React.FC = () => {
 
   const runPreviewSet = useCallback(
     (sceneKey: SceneKey, outfitKey: OutfitKey) => {
+      snapshotHistory(imagesRef.current);
       replaceImages(createPreviewImages(sceneOptions[sceneKey], outfitOptions[outfitKey], FRAME_COUNT));
       setLastSet({ sceneKey, outfitKey, mode: 'preview' });
     },
-    [replaceImages],
+    [replaceImages, snapshotHistory],
   );
 
   useEffect(() => {
@@ -162,6 +178,7 @@ const App: React.FC = () => {
         statusText: 'Waiting for the free face-matching service…',
         seed,
       }));
+      snapshotHistory(imagesRef.current);
       replaceImages(initial);
       setLastSet({ sceneKey, outfitKey, mode: 'face' });
       setProgress('Matching your face on the free GPU…');
@@ -223,7 +240,7 @@ const App: React.FC = () => {
         showMessage(errorMessage, 'error');
       }
     },
-    [photo, replaceImages, showMessage, updateImage],
+    [photo, replaceImages, showMessage, updateImage, snapshotHistory],
   );
 
   /** Concept-only set: sequential Pollinations queue, faces NOT matched. */
@@ -242,6 +259,7 @@ const App: React.FC = () => {
         statusText: 'Waiting in the free queue…',
         seed: seeds[i],
       }));
+      snapshotHistory(imagesRef.current);
       replaceImages(initial);
       setLastSet({ sceneKey, outfitKey, mode: 'concept' });
 
@@ -277,7 +295,7 @@ const App: React.FC = () => {
         showMessage('Concept set ready — reminder: faces are generic AI people, not matched to your photo.', 'success');
       }
     },
-    [replaceImages, updateImage, showMessage],
+    [replaceImages, updateImage, showMessage, snapshotHistory],
   );
 
   const handleGeneratePhotoshoot = useCallback(async () => {
@@ -303,6 +321,7 @@ const App: React.FC = () => {
       return;
     }
 
+    document.getElementById('canvas')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     const controller = new AbortController();
     abortRef.current = controller;
     setIsGenerating(true);
@@ -489,7 +508,7 @@ const App: React.FC = () => {
   }, [lastSet, selectedScene, selectedOutfit, mode, generatedImages, showMessage]);
 
   return (
-    <div className="min-h-screen p-4 sm:p-8">
+    <div className="shell">
       {message && <MessageBox message={message.text} type={message.type} onDismiss={() => setMessage(null)} />}
       {previewImageUrl && <ImagePreviewModal imageUrl={previewImageUrl} onClose={() => setPreviewImageUrl(null)} />}
       {showPrompts && (
@@ -500,9 +519,9 @@ const App: React.FC = () => {
           onClose={() => setShowPrompts(false)}
         />
       )}
-      <div className="max-w-4xl mx-auto bg-white p-6 md:p-10 rounded-3xl shadow-2xl border border-pink-100">
-        <Header />
-        <main className="flex flex-col lg:flex-row gap-8">
+      <Header />
+      <main className="studio">
+        <aside className="rail" aria-label="Generation controls">
           <InputPanel
             onPhotoChange={setPhoto}
             hasPhoto={photo !== null}
@@ -527,6 +546,8 @@ const App: React.FC = () => {
             onApplyFavourite={handleApplyFavourite}
             onRemoveFavourite={handleRemoveFavourite}
           />
+        </aside>
+        <div className="canvas" id="canvas">
           <OutputPanel
             images={generatedImages}
             onRegenerate={handleRegenerateSingleImage}
@@ -537,16 +558,10 @@ const App: React.FC = () => {
             isBuildingSheet={isBuildingSheet}
             onViewPrompts={() => setShowPrompts(true)}
             onDownloadBrief={handleDownloadBrief}
+            history={history}
           />
-        </main>
-        <footer className="mt-8 text-center text-xs leading-relaxed text-gray-500">
-          100% free — no signup, no key, no payment. Face matching by free Hugging Face
-          Spaces (DreamO by ByteDance first, then Qwen Image Edit, PuLID-FLUX and
-          fallbacks): main face matched, partner AI-generated except on the Qwen edit
-          step, about 2 free GPU minutes per visitor per day. Concept-only frames by
-          Pollinations: faces not matched.
-        </footer>
-      </div>
+        </div>
+      </main>
     </div>
   );
 };
