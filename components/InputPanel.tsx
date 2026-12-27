@@ -37,7 +37,7 @@ const MODES: Array<{ id: GenerationMode; label: string; hint: string }> = [
   {
     id: 'face',
     label: 'Face-matched',
-    hint: 'Your main face, matched by a free FLUX identity model (DreamO). No signup, key or payment. Free GPU allowance is about 2 minutes/day per visitor — if a service refuses mid-set, the next free service finishes the remaining frames and finished ones are kept.',
+    hint: 'Your faces, matched by free image-edit models (FireRed first, then FLUX.2). No signup, key or payment. Free GPU allowance is about 2 minutes/day per visitor — if a service refuses mid-set, the next free service finishes the remaining frames and finished ones are kept.',
   },
   {
     id: 'concept',
@@ -130,11 +130,12 @@ export const InputPanel: React.FC<InputPanelProps> = ({
             />
             <span>
               I have permission to use this photo. It will be{' '}
-              <strong>uploaded to a free Hugging Face Space</strong> (DreamO by ByteDance,
-              Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX / PuLID by yanze, or
-              PhotoMaker V2 by TencentARC) only to generate my frames. The main face is
-              matched; the partner is AI-generated (the Qwen edit step can also keep the
-              partner&rsquo;s face).
+              <strong>uploaded to a free Hugging Face Space</strong> (FireRed-Image-Edit
+              by prithivMLmods, FLUX.2 [klein] by Black Forest Labs, DreamO by ByteDance,
+              Qwen-Image-Edit by linoyts, PuLID by yanze, or PhotoMaker V2 by
+              TencentARC) only to generate my frames. The FireRed/Qwen edit steps work
+              from the whole photo and can keep both faces, best-effort — never
+              guaranteed; other steps match the main face and generate the partner.
             </span>
           </label>
         </section>

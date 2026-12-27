@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.3] - 2026-12-27
+
+### Added
+
+- **Better free engines first: FireRed-Image-Edit-1.0-Fast, then
+  FLUX.2 [klein] 9B.** Research after the DreamO live test was judged
+  not top-notch (feminised bob, waxy skin) found stronger free
+  models on the same anonymous ZeroGPU quota. FireRed (whole-photo
+  edit, both faces best-effort, only a 10s GPU duration request —
+  the best quota fit found) now runs first, sending the photo inline
+  as base64 portrait-normalised to 768×1152; FLUX.2 [klein] 9B
+  (official Black Forest Labs Space, distilled 4 steps, strongest
+  skin realism in class tests) second. DreamO → Qwen-Image-Edit →
+  PuLID-FLUX → PuLID-SDXL/PhotoMaker remain as fallbacks; partial
+  frames are kept and a quota refusal hands remaining frames to the
+  next service, as before. Consent/privacy copy names the new Spaces;
+  both-faces wording stays best-effort, never guaranteed. Schemas
+  verified against each Space's `/gradio_api/info` (and FireRed's
+  source for its base64 in/out + safety-blocked status); live A/B on
+  a fresh visitor quota is still pending — no generation was burned
+  during integration.
+
 ## [0.9.2] - 2026-12-27
 
 ### Fixed

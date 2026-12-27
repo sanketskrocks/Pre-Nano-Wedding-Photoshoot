@@ -11,9 +11,9 @@ import {
 
 /**
  * Face-matched generation through free Hugging Face Spaces, in chain
- * order: DreamO (ByteDance, FLUX identity) -> Qwen-Image-Edit-2511-Fast
- * (both-faces edit) -> PuLID-FLUX -> PuLID-SDXL / PhotoMaker V2 batch
- * fill. No signup, key or payment: anonymous Gradio queue API from the
+ * order: FireRed-Image-Edit-1.0-Fast (both-faces edit, base64 in/out)
+ * -> FLUX.2 [klein] 9B (realism) -> DreamO -> Qwen-Image-Edit-2511-Fast
+ * -> PuLID-FLUX -> PuLID-SDXL / PhotoMaker V2 batch fill. No signup, key or payment: anonymous Gradio queue API from the
  * browser. CORS verified live — the Spaces reflect the Pages origin.
  *
  * Per-frame providers make one call per frame (varied seed + pose);
@@ -85,6 +85,45 @@ async function uploadPhoto(
     throw new Error(`Photo upload to ${provider.shortLabel} returned no file path.`);
   }
   return paths[0];
+}
+
+/**
+ * FireRed takes the photo inline as base64 and sizes its output from
+ * the input aspect, so normalise to a 768x1152 portrait JPEG first
+ * (cover-crop anchored to the upper third, where faces usually are).
+ * Falls back to the original photo as a data URI if canvas decoding
+ * is unavailable — the edit still runs, just at the photo's aspect.
+ */
+async function photoToPortraitDataUri(photo: Blob): Promise<string> {
+  const toDataUri = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = () => reject(reader.error ?? new Error('Photo read failed.'));
+      reader.readAsDataURL(blob);
+    });
+  try {
+    const bitmap = await createImageBitmap(photo);
+    const targetW = 768;
+    const targetH = 1152;
+    const scale = Math.max(targetW / bitmap.width, targetH / bitmap.height);
+    const drawW = bitmap.width * scale;
+    const drawH = bitmap.height * scale;
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas unavailable.');
+    ctx.drawImage(bitmap, (targetW - drawW) / 2, (targetH - drawH) / 3, drawW, drawH);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.92),
+    );
+    if (!blob) throw new Error('Canvas encode failed.');
+    return await toDataUri(blob);
+  } catch {
+    return toDataUri(photo);
+  }
 }
 
 async function joinQueue(
@@ -170,6 +209,7 @@ async function streamResult(
 
 /** Fetch a result image as a blob object URL; fall back to the remote URL. */
 async function toDisplayUrl(remoteUrl: string, signal?: AbortSignal): Promise<string> {
+  if (remoteUrl.startsWith('data:image/')) return remoteUrl; // FireRed inline frame
   try {
     const response = await fetch(remoteUrl, { signal: timeoutSignal(UPLOAD_TIMEOUT_MS, signal) });
     if (!response.ok) return remoteUrl;
@@ -216,7 +256,12 @@ export async function generateFaceMatchedImages(options: {
         providerLabel: provider.label,
         message: `Uploading your photo to ${provider.shortLabel}…`,
       });
-      pending = uploadPhoto(provider, photo, signal);
+      // FireRed takes base64 inline (no Gradio file upload); the
+      // "path" slot then carries the portrait data URI.
+      pending =
+        provider.inputMode === 'base64'
+          ? photoToPortraitDataUri(photo)
+          : uploadPhoto(provider, photo, signal);
       uploadedPaths.set(provider.id, pending);
     }
     return pending;
@@ -254,6 +299,13 @@ export async function generateFaceMatchedImages(options: {
     );
     const remoteUrls = extractProviderImageUrls(provider, output, provider.baseUrl);
     if (remoteUrls.length === 0) {
+      // FireRed safety block returns {image: "", status: "blocked"}.
+      const status = Array.isArray(output)
+        ? (output[0] as { status?: string; message?: string } | null)?.status
+        : undefined;
+      if (status === 'blocked') {
+        throw new IdentityGenerationError('blocked by safety filter');
+      }
       throw new Error(`${provider.shortLabel} finished but returned no image.`);
     }
     onProgress({ providerLabel: provider.label, frameIndex, message: 'Downloading your frame…' });

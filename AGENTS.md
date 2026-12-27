@@ -8,8 +8,9 @@ consistently.
 Client-side React + TypeScript + Vite app that generates AI pre-wedding
 photoshoot concepts from one photo, a scene and an outfit direction.
 100% free, no signup/key/payment: face-matched mode uses a chain of
-free Hugging Face Spaces (DreamO by ByteDance primary per-frame, then
-Qwen-Image-Edit-2511-Fast both-faces edit, PuLID-FLUX, then PuLID-SDXL /
+free Hugging Face Spaces (FireRed-Image-Edit-1.0-Fast both-faces edit
+first — base64 in/out, portrait-normalised input — then FLUX.2 [klein]
+9B, DreamO, Qwen-Image-Edit-2511-Fast, PuLID-FLUX, then PuLID-SDXL /
 PhotoMaker V2 batch fill; anonymous Gradio queue API); concept-only mode
 uses Pollinations text-to-image (faces NOT matched, always labelled);
 instant preview uses placeholder cards.
@@ -29,7 +30,7 @@ Always run typecheck, tests and build before proposing a change as done.
 - Never commit secrets, `.env` files, or photos of real people.
 - No keys, signup or payment for generation — ever. Free means free.
 - Identity models preserve ONE identity (largest/clearest face); only
-  the Qwen edit step can keep both faces, best-effort. Never claim both
+  the FireRed/Qwen edit steps can keep both faces, best-effort. Never claim both
   couple faces are matched as a guarantee. Concept frames must stay
   labelled "faces not matched"; preview cards stay labelled PREVIEW.
 - Per-frame prompts keep faces frontal/three-quarter (never profile).

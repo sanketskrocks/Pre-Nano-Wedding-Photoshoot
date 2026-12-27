@@ -157,7 +157,7 @@ const App: React.FC = () => {
     abortRef.current?.abort(new Error('Cancelled by user'));
   }, []);
 
-  /** Face-matched set: per-frame DreamO chain with partial results. */
+  /** Face-matched set: per-frame FireRed-first chain with partial results. */
   const generateFaceSet = useCallback(
     async (sceneKey: SceneKey, outfitKey: OutfitKey, signal: AbortSignal) => {
       if (!photo) throw new Error('Upload a clear photo first — the largest face will be matched.');
@@ -226,8 +226,8 @@ const App: React.FC = () => {
           showMessage(partialError, 'error');
         } else {
           showMessage(
-            `Face-matched set ready via ${providerLabels.join(' + ')} — main face matched; ` +
-              'the Qwen edit step can also keep your partner’s face.',
+            `Face-matched set ready via ${providerLabels.join(' + ')} — ` +
+              'edit steps keep both faces best-effort; check the likeness before sharing.',
             'success',
           );
         }

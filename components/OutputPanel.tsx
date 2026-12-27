@@ -64,7 +64,7 @@ const EmptyCanvas: React.FC<{ mode: GenerationMode }> = ({ mode }) => (
       <div className="step-card">
         <span className="n">03</span>
         <h4>Generate free</h4>
-        <p>DreamO FLUX identity model. No signup, no key, no payment — ever.</p>
+        <p>FireRed + FLUX.2 free edit models. No signup, no key, no payment — ever.</p>
       </div>
     </div>
   </div>
@@ -155,9 +155,9 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
 
       <p className="canvas-foot">
         100% free — no signup, no key, no payment. Face matching by free Hugging Face
-        Spaces (DreamO by ByteDance first, then Qwen Image Edit, PuLID-FLUX and
-        fallbacks): main face matched, partner AI-generated except on the Qwen edit
-        step, about 2 free GPU minutes per visitor per day. Concept-only frames by
+        Spaces (FireRed Image Edit first, then FLUX.2 [klein], DreamO, Qwen Image
+        Edit and fallbacks): the FireRed/Qwen edit steps can keep both faces
+        best-effort, other steps match the main face and generate the partner, about 2 free GPU minutes per visitor per day. Concept-only frames by
         Pollinations: faces not matched. Preview cards are placeholders, never
         presented as generations.
       </p>

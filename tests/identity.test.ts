@@ -3,6 +3,8 @@ import {
   IDENTITY_PROVIDERS,
   IdentityGenerationError,
   buildDreamOData,
+  buildFireRedData,
+  buildFlux2KleinData,
   ANTI_WAXY_NEGATIVE_PROMPT,
   IDENTITY_NEGATIVE_PROMPT,
   buildEditFramePrompt,
@@ -28,8 +30,10 @@ const provider = (id: string): IdentityProvider =>
   IDENTITY_PROVIDERS.find((p) => p.id === id)!;
 
 describe('identity provider chain', () => {
-  it('orders DreamO, Qwen edit, PuLID-FLUX, then batch tail', () => {
+  it('orders FireRed, FLUX.2 klein, DreamO, Qwen, PuLID-FLUX, batch tail', () => {
     expect(IDENTITY_PROVIDERS.map((p) => p.id)).toEqual([
+      'firered',
+      'flux2-klein',
       'dreamo',
       'qwen2511',
       'pulid-flux',
@@ -40,19 +44,55 @@ describe('identity provider chain', () => {
       'per-frame',
       'per-frame',
       'per-frame',
+      'per-frame',
+      'per-frame',
       'batch',
       'batch',
     ]);
   });
 
-  it('only the Qwen edit step claims both faces', () => {
+  it('only whole-photo edit steps claim both faces (best-effort)', () => {
     expect(IDENTITY_PROVIDERS.filter((p) => p.preservesBothFaces).map((p) => p.id)).toEqual([
+      'firered',
       'qwen2511',
+    ]);
+  });
+
+  it('only FireRed sends the photo inline as base64', () => {
+    expect(IDENTITY_PROVIDERS.filter((p) => p.inputMode === 'base64').map((p) => p.id)).toEqual([
+      'firered',
     ]);
   });
 });
 
 describe('payload builders (verified /gradio_api/info schemas)', () => {
+  it('builds FireRed data: b64 JSON list, guidance 1, steps 4', () => {
+    const uri = 'data:image/jpeg;base64,/9j/abc';
+    const data = buildFireRedData('edit prompt', uri, 42);
+    expect(data).toHaveLength(6);
+    expect(JSON.parse(String(data[0]))).toEqual([uri]);
+    expect(data[1]).toBe('edit prompt');
+    expect(data[2]).toBe(42);
+    expect(data[3]).toBe(false); // randomize off
+    expect(data[4]).toBe(1.0); // guidance (frontend default)
+    expect(data[5]).toBe(4); // distilled fast steps
+  });
+
+  it('builds FLUX.2 klein data: distilled 4 steps, 768x1152, no upsampling', () => {
+    const data = buildFlux2KleinData('haldi prompt', '/tmp/x/face.jpg', 7);
+    expect(data).toHaveLength(10);
+    expect(data[0]).toBe('haldi prompt');
+    expect(data[1]).toEqual([{ image: { path: '/tmp/x/face.jpg' }, caption: null }]);
+    expect(data[2]).toBe('Distilled (4 steps)');
+    expect(data[3]).toBe(7);
+    expect(data[4]).toBe(false);
+    expect(data[5]).toBe(768);
+    expect(data[6]).toBe(1152);
+    expect(data[7]).toBe(4);
+    expect(data[8]).toBe(1.0);
+    expect(data[9]).toBe(false); // prompt upsampling off
+  });
+
   it('builds DreamO id-task data: 768x1152, ref_res 768, steps 16', () => {
     const data = buildDreamOData('haldi prompt', '/tmp/gradio/x/face.jpg', 42);
     expect(data).toHaveLength(17);
@@ -100,6 +140,8 @@ describe('payload builders (verified /gradio_api/info schemas)', () => {
   });
 
   it('dispatches buildProviderData per provider', () => {
+    expect(buildProviderData(provider('firered'), 'p', 'data:image/jpeg;base64,x', 1, 1)).toHaveLength(6);
+    expect(buildProviderData(provider('flux2-klein'), 'p', '/x.jpg', 1, 1)).toHaveLength(10);
     expect(buildProviderData(provider('dreamo'), 'p', '/x.jpg', 1, 1)).toHaveLength(17);
     expect(buildProviderData(provider('qwen2511'), 'p', '/x.jpg', 1, 1)).toHaveLength(9);
     expect(buildProviderData(provider('pulid-flux'), 'p', '/x.jpg', 1, 1)).toHaveLength(13);
@@ -163,6 +205,9 @@ describe('prompt engineering', () => {
   });
 
   it('buildProviderPrompt tunes wording per provider', () => {
+    expect(buildProviderPrompt(provider('firered'), 'Base.')).toContain('Edit this photo');
+    expect(buildProviderPrompt(provider('firered'), 'Base.')).toContain('both people exactly');
+    expect(buildProviderPrompt(provider('flux2-klein'), 'Base.')).toContain('Identity first');
     expect(buildProviderPrompt(provider('dreamo'), 'Base.')).toContain('Identity first');
     expect(buildProviderPrompt(provider('qwen2511'), 'Base.')).toContain('Edit this photo');
     expect(buildProviderPrompt(provider('pulid-flux'), 'Base.')).toContain(
@@ -209,6 +254,8 @@ describe('quota error classification', () => {
   it('classifies face and other errors separately', () => {
     expect(classifyIdentityError('No face detected in image')).toBe('face');
     expect(friendlyIdentityError('No face detected')).toContain('No clear face');
+    expect(classifyIdentityError('blocked by safety filter')).toBe('blocked');
+    expect(friendlyIdentityError('blocked by safety filter')).toContain('safety filter');
     expect(classifyIdentityError('CUDA out of memory')).toBe('other');
     expect(friendlyIdentityError('CUDA out of memory')).toContain('CUDA out of memory');
     expect(isQuotaError('CUDA out of memory')).toBe(false);
@@ -225,6 +272,23 @@ describe('extractProviderImageUrls', () => {
     expect(
       extractProviderImageUrls(provider('dreamo'), output, 'https://bytedance-dreamo.hf.space'),
     ).toEqual(['https://bytedance-dreamo.hf.space/gradio_api/file=/tmp/gradio/a/frame.png']);
+  });
+
+  it('FireRed: takes the inline base64 frame; blocked status yields none', () => {
+    const uri = 'data:image/png;base64,iVBORw0KGgo=';
+    expect(
+      extractProviderImageUrls(provider('firered'), [{ image: uri, seed: 42, status: 'success' }], 'https://f.hf.space'),
+    ).toEqual([uri]);
+    expect(
+      extractProviderImageUrls(provider('firered'), [{ image: '', seed: 42, status: 'blocked' }], 'https://f.hf.space'),
+    ).toEqual([]);
+  });
+
+  it('FLUX.2 klein: takes the image, not the seed', () => {
+    const output = [{ path: '/tmp/k/out.png' }, 7];
+    expect(extractProviderImageUrls(provider('flux2-klein'), output, 'https://k.hf.space')).toEqual([
+      'https://k.hf.space/gradio_api/file=/tmp/k/out.png',
+    ]);
   });
 
   it('Qwen: takes the result gallery only', () => {
@@ -252,7 +316,7 @@ describe('extractProviderImageUrls', () => {
 });
 
 describe('runIdentityChain fallback', () => {
-  it('DreamO fills all frames when quota allows', async () => {
+  it('first provider (FireRed) fills all frames when quota allows', async () => {
     const attemptFrame = vi.fn(async (p: IdentityProvider, i: number) => `${p.id}-${i}`);
     const attemptBatch = vi.fn(async () => [] as string[]);
     const outcome = await runIdentityChain({
@@ -262,10 +326,10 @@ describe('runIdentityChain fallback', () => {
       attemptBatch,
     });
     expect(outcome.frames.map((f) => f?.url)).toEqual([
-      'dreamo-0',
-      'dreamo-1',
-      'dreamo-2',
-      'dreamo-3',
+      'firered-0',
+      'firered-1',
+      'firered-2',
+      'firered-3',
     ]);
     expect(attemptBatch).not.toHaveBeenCalled();
   });
@@ -277,7 +341,7 @@ describe('runIdentityChain fallback', () => {
       providers: IDENTITY_PROVIDERS,
       attemptFrame: async (p, i) => {
         seen.push(`${p.id}:${i}`);
-        if (p.id === 'dreamo' && i >= 2) throw new IdentityGenerationError(''); // bare quota null
+        if (p.id === 'firered' && i >= 2) throw new IdentityGenerationError(''); // bare quota null
         return `${p.id}-${i}`;
       },
       attemptBatch: async () => {
@@ -285,13 +349,13 @@ describe('runIdentityChain fallback', () => {
       },
     });
     expect(outcome.frames.map((f) => f?.provider.id)).toEqual([
-      'dreamo',
-      'dreamo',
-      'qwen2511',
-      'qwen2511',
+      'firered',
+      'firered',
+      'flux2-klein',
+      'flux2-klein',
     ]);
-    // DreamO abandoned after first quota refusal — no wasted attempts.
-    expect(seen.filter((s) => s.startsWith('dreamo'))).toEqual(['dreamo:0', 'dreamo:1', 'dreamo:2']);
+    // FireRed abandoned after first quota refusal — no wasted attempts.
+    expect(seen.filter((s) => s.startsWith('firered'))).toEqual(['firered:0', 'firered:1', 'firered:2']);
   });
 
   it('falls through per-frame providers to the batch tail fill', async () => {
@@ -309,7 +373,7 @@ describe('runIdentityChain fallback', () => {
       'pulid',
       'pulid',
     ]);
-    expect(outcome.failures).toHaveLength(3);
+    expect(outcome.failures).toHaveLength(5); // five per-frame providers refused
   });
 
   it('returns nulls (never random faces) when every provider refuses', async () => {
@@ -332,12 +396,12 @@ describe('runIdentityChain fallback', () => {
       frameCount: 3,
       providers: IDENTITY_PROVIDERS,
       attemptFrame: async (p, i) => {
-        if (p.id === 'dreamo' && i === 1) throw new Error('network blip');
+        if (p.id === 'firered' && i === 1) throw new Error('network blip');
         return `${p.id}-${i}`;
       },
       attemptBatch: async () => [],
     });
-    expect(outcome.frames.map((f) => f?.url)).toEqual(['dreamo-0', 'qwen2511-1', 'dreamo-2']);
+    expect(outcome.frames.map((f) => f?.url)).toEqual(['firered-0', 'flux2-klein-1', 'firered-2']);
   });
 });
 

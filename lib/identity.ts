@@ -3,15 +3,19 @@
  * pure helpers (unit-tested). Network code lives in
  * services/identityService.ts.
  *
- * Engine chain (v0.6.0, chosen by live tests 2026-12-26 — the old
- * PuLID-SDXL output was rejected for waxy, dated realism):
- *   1. ByteDance DreamO (FLUX, "id" task) — primary, 1 frame per call,
- *      clear realism step-change in testing.
- *   2. Qwen-Image-Edit-2511-Fast (linoyts) — image EDIT, so it can
- *      preserve BOTH faces of a couple photo best-effort.
- *   3. PuLID-FLUX (yanze) — FLUX identity model.
- *   4. PuLID-SDXL (yanze) then PhotoMaker V2 (TencentARC) — last-resort
- *      batch fill only (one call, up to 4 samples, lower realism).
+ * Engine chain (v0.9.3, research 2026-12-27 — DreamO live output was
+ * judged not top-notch: feminised bob, waxy skin):
+ *   1. FireRed-Image-Edit-1.0-Fast (prithivMLmods) — image EDIT from
+ *      the whole photo, so BOTH faces best-effort; only a 10s ZeroGPU
+ *      duration request, the best quota fit found. Base64 in/out.
+ *   2. FLUX.2 [klein] 9B (official Black Forest Labs Space) — best
+ *      skin/portrait realism in class tests, 4-step distilled edit.
+ *   3. ByteDance DreamO (FLUX, "id" task) — previous primary.
+ *   4. Qwen-Image-Edit-2511-Fast (linoyts) — both-faces edit.
+ *   5. PuLID-FLUX, then PuLID-SDXL / PhotoMaker V2 batch fill.
+ * Live A/B on a fresh visitor IP still pending (VM quota exhausted
+ * during integration); chain order is the research ranking, and any
+ * provider refusal hands remaining frames to the next service.
  * Concept/random faces are NEVER substituted silently: if every
  * provider refuses, the UI says so and keeps any partial frames.
  *
@@ -21,15 +25,23 @@
  * remaining frames and partial results are kept. Quota refusal often
  * surfaces as a bare SSE `event: error / data: null` with no message.
  *
- * Identity models (DreamO/PuLID/PhotoMaker) preserve ONE identity —
- * the largest/clearest face; the partner is AI-generated. Only the
- * Qwen edit step works from the whole photo and can keep both faces.
- * The UI never claims both faces are matched as a guarantee.
+ * Identity models (DreamO/PuLID/PhotoMaker, FLUX.2 klein single-ref)
+ * preserve ONE identity — the largest/clearest face; the partner is
+ * AI-generated. Only the edit steps (FireRed, Qwen) work from the
+ * whole photo and can keep both faces, best-effort. The UI never
+ * claims both faces are matched as a guarantee.
  */
 
 import { buildPhotoMakerPrompt } from './prompt';
 
-export type IdentityProviderId = 'dreamo' | 'qwen2511' | 'pulid-flux' | 'pulid' | 'photomaker';
+export type IdentityProviderId =
+  | 'firered'
+  | 'flux2-klein'
+  | 'dreamo'
+  | 'qwen2511'
+  | 'pulid-flux'
+  | 'pulid'
+  | 'photomaker';
 
 export interface IdentityProvider {
   id: IdentityProviderId;
@@ -40,11 +52,35 @@ export interface IdentityProvider {
   spaceUrl: string;
   /** 'per-frame': one call per frame. 'batch': one call fills the set. */
   kind: 'per-frame' | 'batch';
-  /** True only for the Qwen edit step (works from the whole photo). */
+  /** True only for whole-photo edit steps (FireRed, Qwen). */
   preservesBothFaces: boolean;
+  /** 'upload': Gradio file upload first. 'base64': photo sent inline. */
+  inputMode: 'upload' | 'base64';
 }
 
 export const IDENTITY_PROVIDERS: IdentityProvider[] = [
+  {
+    id: 'firered',
+    label: 'FireRed-Image-Edit-1.0-Fast (Hugging Face Space by prithivMLmods)',
+    shortLabel: 'FireRed Edit',
+    baseUrl: 'https://prithivmlmods-firered-image-edit-1-0-fast.hf.space',
+    endpoint: 'edit_image',
+    spaceUrl: 'https://huggingface.co/spaces/prithivMLmods/FireRed-Image-Edit-1.0-Fast',
+    kind: 'per-frame',
+    preservesBothFaces: true,
+    inputMode: 'base64',
+  },
+  {
+    id: 'flux2-klein',
+    label: 'FLUX.2 [klein] 9B (Hugging Face Space by Black Forest Labs)',
+    shortLabel: 'FLUX.2 klein',
+    baseUrl: 'https://black-forest-labs-flux-2-klein-9b.hf.space',
+    endpoint: 'generate',
+    spaceUrl: 'https://huggingface.co/spaces/black-forest-labs/FLUX.2-klein-9B',
+    kind: 'per-frame',
+    preservesBothFaces: false,
+    inputMode: 'upload',
+  },
   {
     id: 'dreamo',
     label: 'DreamO (Hugging Face Space by ByteDance)',
@@ -54,6 +90,7 @@ export const IDENTITY_PROVIDERS: IdentityProvider[] = [
     spaceUrl: 'https://huggingface.co/spaces/ByteDance/DreamO',
     kind: 'per-frame',
     preservesBothFaces: false,
+    inputMode: 'upload',
   },
   {
     id: 'qwen2511',
@@ -64,6 +101,7 @@ export const IDENTITY_PROVIDERS: IdentityProvider[] = [
     spaceUrl: 'https://huggingface.co/spaces/linoyts/Qwen-Image-Edit-2511-Fast',
     kind: 'per-frame',
     preservesBothFaces: true,
+    inputMode: 'upload',
   },
   {
     id: 'pulid-flux',
@@ -74,6 +112,7 @@ export const IDENTITY_PROVIDERS: IdentityProvider[] = [
     spaceUrl: 'https://huggingface.co/spaces/yanze/PuLID-FLUX',
     kind: 'per-frame',
     preservesBothFaces: false,
+    inputMode: 'upload',
   },
   {
     id: 'pulid',
@@ -84,6 +123,7 @@ export const IDENTITY_PROVIDERS: IdentityProvider[] = [
     spaceUrl: 'https://huggingface.co/spaces/yanze/PuLID',
     kind: 'batch',
     preservesBothFaces: false,
+    inputMode: 'upload',
   },
   {
     id: 'photomaker',
@@ -94,12 +134,13 @@ export const IDENTITY_PROVIDERS: IdentityProvider[] = [
     spaceUrl: 'https://huggingface.co/spaces/TencentARC/PhotoMaker-V2',
     kind: 'batch',
     preservesBothFaces: false,
+    inputMode: 'upload',
   },
 ];
 
 /** Names every Space the photo may be uploaded to (consent/privacy copy). */
 export const IDENTITY_SPACE_NAMES =
-  'DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX and PuLID by yanze, or PhotoMaker V2 by TencentARC';
+  'FireRed-Image-Edit-1.0-Fast by prithivMLmods, FLUX.2 [klein] 9B by Black Forest Labs, DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by linoyts, PuLID-FLUX and PuLID by yanze, or PhotoMaker V2 by TencentARC';
 
 export const IDENTITY_NEGATIVE_PROMPT =
   'waxy skin, plastic skin, airbrushed, beauty filter, oversmoothed skin, ' +
@@ -220,6 +261,11 @@ export function buildEditFramePrompt(basePrompt: string): string {
  */
 export function buildProviderPrompt(provider: IdentityProvider, basePrompt: string): string {
   switch (provider.id) {
+    case 'firered':
+      // Whole-photo editor: same instruction style as Qwen.
+      return buildEditFramePrompt(basePrompt);
+    case 'flux2-klein':
+      return buildIdentityFramePrompt(basePrompt);
     case 'dreamo':
       return buildIdentityFramePrompt(basePrompt);
     case 'qwen2511':
@@ -235,6 +281,50 @@ export function buildProviderPrompt(provider: IdentityProvider, basePrompt: stri
 
 function clampSeed(seed: number, max: number): number {
   return Math.abs(Math.floor(seed)) % max;
+}
+
+/**
+ * FireRed-Image-Edit-1.0-Fast /edit_image argument order (verified
+ * /gradio_api/info + Space source 2026-12-27): images_b64_json (JSON
+ * string of base64 data-URI list — no file upload), prompt, seed,
+ * randomize_seed, guidance_scale, steps. Frontend defaults guidance
+ * 1.0 / steps 4 (distilled fast model). Output size follows the
+ * INPUT image aspect (long side scaled to 1024), so the service
+ * sends a portrait-normalised photo. Returns a dict
+ * {image: "data:image/png;base64,...", seed, status}.
+ */
+export function buildFireRedData(prompt: string, photoDataUri: string, seed: number): unknown[] {
+  return [
+    JSON.stringify([photoDataUri]),
+    prompt,
+    clampSeed(seed, 2_147_483_647),
+    false, // randomize_seed off: varied per-frame seeds stay reproducible
+    1.0, // guidance_scale (Space frontend default)
+    4, // steps (distilled fast model default)
+  ];
+}
+
+/**
+ * FLUX.2 [klein] 9B /generate argument order (verified
+ * /gradio_api/info 2026-12-27): prompt, input_images gallery, mode,
+ * seed, randomize_seed, width, height, steps, guidance,
+ * prompt_upsampling (off: our prompt is final). Distilled 4-step
+ * mode is the smallest ZeroGPU duration in the FLUX.2 family.
+ * Returns [image, seed].
+ */
+export function buildFlux2KleinData(prompt: string, uploadedPath: string, seed: number): unknown[] {
+  return [
+    prompt,
+    [{ image: { path: uploadedPath }, caption: null }],
+    'Distilled (4 steps)',
+    clampSeed(seed, 2_147_483_647),
+    false, // randomize_seed
+    768, // width
+    1152, // height
+    4, // num_inference_steps
+    1.0, // guidance_scale (distilled default)
+    false, // prompt_upsampling
+  ];
 }
 
 /**
@@ -386,6 +476,10 @@ export function buildProviderData(
   samples: number,
 ): unknown[] {
   switch (provider.id) {
+    case 'firered':
+      return buildFireRedData(prompt, uploadedPath, seed);
+    case 'flux2-klein':
+      return buildFlux2KleinData(prompt, uploadedPath, seed);
     case 'dreamo':
       return buildDreamOData(prompt, uploadedPath, seed);
     case 'qwen2511':
@@ -399,7 +493,7 @@ export function buildProviderData(
   }
 }
 
-export type IdentityErrorKind = 'quota' | 'face' | 'other';
+export type IdentityErrorKind = 'quota' | 'face' | 'blocked' | 'other';
 
 /**
  * Classify a provider failure. A missing/empty detail is the observed
@@ -412,6 +506,7 @@ export function classifyIdentityError(message: string | null | undefined): Ident
     return 'quota';
   }
   if (/no face|face.*not.*detect|could not detect|face.*not.*found/i.test(message)) return 'face';
+  if (/blocked|safety|content policy|not allowed/i.test(message)) return 'blocked';
   return 'other';
 }
 
@@ -431,6 +526,9 @@ export const QUOTA_EXPLANATION =
 export function friendlyIdentityError(message: string | null | undefined): string {
   const kind = classifyIdentityError(message);
   if (kind === 'quota') return QUOTA_EXPLANATION;
+  if (kind === 'blocked') {
+    return 'A free service blocked that request on its safety filter. Try a different scene or photo.';
+  }
   if (kind === 'face') {
     return 'No clear face was found in that photo. Upload a clear, front-facing photo where the main face is large and sharp.';
   }
@@ -470,6 +568,14 @@ export function extractImageUrls(output: unknown, baseUrl: string): string[] {
   const urls: string[] = [];
   const seen = new Set<string>();
   const visit = (value: unknown): void => {
+    if (typeof value === 'string') {
+      // FireRed returns the frame inline as a base64 data URI.
+      if (/^data:image\/(png|jpe?g|webp);base64,/i.test(value) && !seen.has(value)) {
+        seen.add(value);
+        urls.push(value);
+      }
+      return;
+    }
     if (Array.isArray(value)) {
       value.forEach(visit);
       return;
@@ -494,7 +600,10 @@ export function extractImageUrls(output: unknown, baseUrl: string): string[] {
 }
 
 /**
- * Provider-aware extraction. DreamO returns [image, preprocessing
+ * Provider-aware extraction. FireRed returns [{image: data-uri, seed,
+ * status}] (status "blocked" carries an empty image — no URL, the
+ * service turns that into a blocked error). FLUX.2 klein returns
+ * [image, seed]. DreamO returns [image, preprocessing
  * gallery, seed] — the gallery contains the extracted face crop, which
  * must never be shown as a generated frame, so only element 0 counts.
  * PuLID-FLUX returns [image, seed, text]; Qwen returns [gallery, seed].
