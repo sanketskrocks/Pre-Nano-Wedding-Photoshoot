@@ -9,7 +9,7 @@ import { GeneratedImage, GenerationMode, Message, SceneKey, OutfitKey } from './
 import { generateFaceMatchedImages } from './services/identityService';
 import { generateConceptImage } from './services/freeImageService';
 import { sceneOptions, outfitOptions } from './constants';
-import { buildFramePrompt, buildIdentitySetPrompt, frameCaption, pickPoses } from './lib/prompt';
+import { buildFrameBrief, buildFramePrompt, buildIdentitySetPrompt, frameCaption, pickPoses } from './lib/prompt';
 import { createPreviewImages } from './lib/demo';
 import { frameSeeds, runSequentialQueue } from './lib/pollinations';
 import { composeContactSheet } from './lib/contactSheet';
@@ -167,6 +167,9 @@ const App: React.FC = () => {
       const framePrompts = poses.map((pose, i) =>
         buildFramePrompt(scene, outfit, pose.description, i, 'identity'),
       );
+      const frameBriefs = poses.map((pose, i) =>
+        buildFrameBrief(scene, outfit, pose.description, i),
+      );
       const setPrompt = buildIdentitySetPrompt(scene, outfit, poses);
       const seed = Math.floor(Math.random() * 1_000_000_000);
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
@@ -187,6 +190,7 @@ const App: React.FC = () => {
         const { frames, providerLabels, partialError } = await generateFaceMatchedImages({
           photo,
           framePrompts,
+          frameBriefs,
           setPrompt,
           seed,
           onProgress: ({ message: progressMessage, frameIndex }) => {

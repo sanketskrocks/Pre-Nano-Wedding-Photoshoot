@@ -32,7 +32,7 @@
  * claims both faces are matched as a guarantee.
  */
 
-import { buildPhotoMakerPrompt } from './prompt';
+import { buildPhotoMakerPrompt, type FrameBrief } from './prompt';
 
 export type IdentityProviderId =
   | 'firered'
@@ -191,11 +191,153 @@ export const FRONTAL_FACE_INSTRUCTION =
   'faces large in the frame and in sharp focus.';
 
 /**
- * Identity prompt for DreamO: the frame prompt from lib/prompt.ts is
- * already photographer-grade (shot plan, staged action, skin/colour
- * realism, partner differentiation), so only re-assert identity +
- * frontal faces at the end, where FLUX still attends. The realism
- * block is appended only for bare prompts that lack it.
+ * Per-provider prompt construction (v0.9.4, research 2026-12-27).
+ * Models follow precise, model-shaped instructions, not one long
+ * paragraph for all:
+ * - Instruction editors (FireRed, Qwen-Image-Edit): a direct command,
+ *   an explicit KEEP-UNCHANGED list (face geometry, gender, hair,
+ *   skin tone, age, marks), then CHANGE-ONLY items (location,
+ *   wardrobe, action, framing, light), then finish + avoid list.
+ *   Naming invariants is what stops identity drift; re-describing
+ *   the whole photo or stacking mood copy weakens the edit.
+ * - FLUX.2 [klein] distilled: connected prose, subject first, and
+ *   SHORT — distilled klein drops clauses past ~100 words, so the
+ *   brief is trimmed hard and identity is stated once, precisely.
+ * - DreamO / PuLID-FLUX (identity conditioning, not editors):
+ *   descriptive scene/clothing/expression prose with the identity
+ *   lock front-loaded; negative prompt carries the failure modes.
+ * Word budgets are unit-tested for every scene/outfit/frame.
+ */
+
+const KEEP_BOTH =
+  'KEEP UNCHANGED — both people exactly as in Picture 1: identical face ' +
+  'geometry (eyes, nose, lips, jawline, cheekbones), age, gender, hairstyle, ' +
+  'hair length, parting, hairline, skin tone, build, distinctive marks. ' +
+  'Never beautify, slim, feminise or masculinise either person, add a bob, ' +
+  'fringe or bangs not in Picture 1, or swap/merge their identities.';
+
+const KEEP_MAIN =
+  'Preserve the main person exactly as in Picture 1: identical face geometry ' +
+  '(eyes, nose, lips, jawline, cheekbones), age, gender, hairstyle, hair ' +
+  'length, parting, hairline, skin tone, build, distinctive marks — never ' +
+  'beautified, slimmed, feminised or masculinised, no bob or fringe added.';
+
+const PARTNER_SPLIT =
+  'The partner is a clearly different person, own face and hairstyle, never ' +
+  'a copy, twin or gender-swapped main person (woman: long dark wavy hair, ' +
+  'no fringe; man: short neat dark hair, no bob, no fringe).';
+
+const FINISH =
+  'Real unretouched photograph: matte skin, visible pores, fine lines, ' +
+  'natural blemishes, hair strands, candid asymmetric smiles, real fabric ' +
+  'weave, true-to-life RAW colour, restrained saturation, faces sharp.';
+
+const AVOID =
+  'Avoid: waxy/plastic skin, airbrushing, beauty filter, twins, same ' +
+  'hairstyle on both, gender swap, extra/fused fingers, stiff grin, ' +
+  'oversaturation, HDR glow, text, watermark.';
+
+function trimWords(text: string, max: number): string {
+  return text.split(/\s+/).filter(Boolean).slice(0, max).join(' ').replace(/[,;:]$/, '');
+}
+
+function changeOnly(brief: FrameBrief): string {
+  return (
+    `CHANGE ONLY — location: ${trimWords(brief.location, 14)}; wardrobe: ${trimWords(brief.wardrobe, 14)}; ` +
+    `action: ${trimWords(brief.action, 26)}; framing: vertical 9:16 ${trimWords(brief.shot, 14)}; ` +
+    `lighting: ${trimWords(brief.lighting.charAt(0).toLowerCase() + brief.lighting.slice(1), 12)}; ` +
+    `grade: ${trimWords(brief.grade, 6)}. Both faces front or gentle three-quarter to ` +
+    'camera, never in profile, large and sharp. One simple hand action ' +
+    'only, relaxed hands, no interlocked fingers.'
+  );
+}
+
+/** FireRed-Image-Edit: instruction edit, both faces, invariants first. */
+export function buildFireRedEditPrompt(brief: FrameBrief): string {
+  return [
+    'Picture 1 is the only identity source. New vertical 9:16 pre-wedding ' +
+      'photograph of the same couple, new scene.',
+    KEEP_BOTH,
+    changeOnly(brief),
+    FINISH,
+    AVOID,
+  ].join('\n');
+}
+
+/**
+ * Qwen-Image-Edit-2511: command first ("show the same couple..."),
+ * one clear transformation, keep-list repeated at the end where this
+ * family weighs it. Rewrite stays off so it arrives verbatim.
+ */
+export function buildQwenEditPrompt(brief: FrameBrief): string {
+  return [
+    'Show the same couple from Picture 1 in a new vertical 9:16 pre-wedding ' +
+      `photograph: ${trimWords(brief.action, 26)}, at ${trimWords(brief.location, 18)}, ` +
+      `wearing ${trimWords(brief.wardrobe, 20)}. Framing: ${trimWords(brief.shot, 14)}. ` +
+      `Lighting: ${brief.lighting.charAt(0).toLowerCase()}${brief.lighting.slice(1)}. ` +
+      'Both faces front or gentle three-quarter to camera, never in profile; ' +
+      'one simple hand action only, relaxed hands.',
+    FINISH,
+    `Keep unchanged: ${KEEP_BOTH.replace('KEEP UNCHANGED — both people exactly as in Picture 1: ', 'both people exactly as in Picture 1 — ')}`,
+    AVOID,
+  ].join('\n');
+}
+
+/**
+ * FLUX.2 [klein] 9B distilled: short connected prose (<=130 words),
+ * subject -> identity -> action -> place -> wardrobe -> camera/light
+ * -> finish. Positive phrasing; no tag lists, no quality spam.
+ */
+export function buildFlux2KleinPrompt(brief: FrameBrief): string {
+  return (
+    'Using Picture 1 only for the main person\u2019s identity, create a real ' +
+    'vertical 9:16 pre-wedding photograph of a couple. Preserve their exact ' +
+    'face geometry (eyes, nose, lips, jawline), age, gender, hairstyle, ' +
+    'hairline and skin tone — never beautified, feminised or masculinised, ' +
+    'no bob or fringe added. Partner: a clearly different person, own face ' +
+    'and hairstyle, never a copy/twin. ' +
+    `They are ${trimWords(brief.action, 8)}, at ${trimWords(brief.location, 10)}, ` +
+    `wearing ${trimWords(brief.wardrobe, 10)}. ${trimWords(brief.shot, 10)}. ` +
+    `${trimWords(brief.lighting, 8)}. Both faces to camera, front or gentle three-quarter, ` +
+    'never in profile. Unretouched matte skin, visible pores, candid smiles, ' +
+    'true-to-life colour, no text/watermark.'
+  );
+}
+
+/**
+ * DreamO (id task): descriptive prose — clothing, environment and
+ * expression for the referenced person, identity lock front-loaded.
+ * Negative prompt (payload) carries waxy/twin/gender-swap failures.
+ */
+export function buildDreamOPrompt(brief: FrameBrief): string {
+  return [
+    'Real vertical 9:16 pre-wedding photograph of a couple, candid ' +
+      'mid-moment, photographed like a well-exposed RAW wedding photograph.',
+    `Identity first: ${KEEP_MAIN} ${PARTNER_SPLIT}`,
+    `Action: ${trimWords(brief.action, 26)}. One simple hand action only, relaxed hands, ` +
+      'no interlocked fingers. Both faces to camera, front or gentle ' +
+      'three-quarter, never in profile, large and in sharp focus.',
+    `Location: ${trimWords(brief.location, 20)}. ${trimWords(brief.lighting, 14)}.`,
+    `Wardrobe: ${trimWords(brief.wardrobe, 22)}. Real fabric weave, soft folds, small ` +
+      'realistic jewellery.',
+    `Shot: ${trimWords(brief.shot, 14)}. Grade: ${trimWords(brief.grade, 6)}.`,
+    FINISH,
+  ].join('\n');
+}
+
+/** PuLID-FLUX: DreamO shape with a stronger, repeated identity lock. */
+export function buildPuLIDFluxPrompt(brief: FrameBrief): string {
+  return [
+    buildDreamOPrompt(brief),
+    'Strong identity preservation: the main person must be recognisably the ' +
+      'same individual as in Picture 1. Do not transfer their face, gender ' +
+      'or hairstyle onto the partner, or the partner\u2019s onto them.',
+  ].join('\n');
+}
+
+/**
+ * Legacy wrappers (bare base prompt, no structured brief): keep the
+ * identity/frontal/realism assertions for callers without a brief.
  */
 export function buildIdentityFramePrompt(basePrompt: string): string {
   const base = basePrompt.trim();
@@ -210,11 +352,6 @@ export function buildIdentityFramePrompt(basePrompt: string): string {
   );
 }
 
-/**
- * PuLID-FLUX reads identity conditioning slightly weaker than DreamO,
- * so its variant repeats the lock with stronger wording and names the
- * failure mode (partner cloning) explicitly.
- */
 export function buildPuLIDFluxFramePrompt(basePrompt: string): string {
   const base = basePrompt.trim();
   const realism = base.includes('visible pores') ? '' : `\n${PHOTOREALISM_BLOCK}`;
@@ -229,13 +366,6 @@ export function buildPuLIDFluxFramePrompt(basePrompt: string): string {
   );
 }
 
-/**
- * Edit prompt for Qwen-Image-Edit: instruction style, because it edits
- * the uploaded photo itself. State what must NOT change first (both
- * faces, hair, skin tone), then what to change (scene, wardrobe,
- * pose, light), then the photographic finish. Rewrite stays off so
- * these instructions reach the model verbatim.
- */
 export function buildEditFramePrompt(basePrompt: string): string {
   const base = basePrompt.trim();
   const realism = base.includes('visible pores') ? '' : `\n${PHOTOREALISM_BLOCK}`;
@@ -253,25 +383,28 @@ export function buildEditFramePrompt(basePrompt: string): string {
 }
 
 /**
- * The exact prompt sent to each provider. Per-frame FLUX engines get
- * the full natural-language frame prompt with provider-tuned identity
- * wording; Qwen gets instruction-style edit wording; the SDXL batch
- * tail gets the compact keyword set prompt (PhotoMaker with its
- * trigger word). Pure + unit-tested; the service just calls this.
+ * The exact prompt sent to each provider. With a structured brief
+ * (normal path) each engine gets its model-shaped precise prompt;
+ * without one, the legacy wrappers assert identity on the base text.
+ * Batch tail gets the compact keyword set prompt (PhotoMaker with
+ * its trigger word). Pure + unit-tested; the service just calls this.
  */
-export function buildProviderPrompt(provider: IdentityProvider, basePrompt: string): string {
+export function buildProviderPrompt(
+  provider: IdentityProvider,
+  basePrompt: string,
+  brief?: FrameBrief,
+): string {
   switch (provider.id) {
     case 'firered':
-      // Whole-photo editor: same instruction style as Qwen.
-      return buildEditFramePrompt(basePrompt);
+      return brief ? buildFireRedEditPrompt(brief) : buildEditFramePrompt(basePrompt);
     case 'flux2-klein':
-      return buildIdentityFramePrompt(basePrompt);
+      return brief ? buildFlux2KleinPrompt(brief) : buildIdentityFramePrompt(basePrompt);
     case 'dreamo':
-      return buildIdentityFramePrompt(basePrompt);
+      return brief ? buildDreamOPrompt(brief) : buildIdentityFramePrompt(basePrompt);
     case 'qwen2511':
-      return buildEditFramePrompt(basePrompt);
+      return brief ? buildQwenEditPrompt(brief) : buildEditFramePrompt(basePrompt);
     case 'pulid-flux':
-      return buildPuLIDFluxFramePrompt(basePrompt);
+      return brief ? buildPuLIDFluxPrompt(brief) : buildPuLIDFluxFramePrompt(basePrompt);
     case 'photomaker':
       return buildPhotoMakerPrompt(basePrompt);
     case 'pulid':

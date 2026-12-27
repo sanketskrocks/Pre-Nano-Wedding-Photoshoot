@@ -10,6 +10,10 @@ import {
   buildEditFramePrompt,
   buildIdentityFramePrompt,
   buildProviderPrompt,
+  buildFireRedEditPrompt,
+  buildFlux2KleinPrompt,
+  buildQwenEditPrompt,
+  buildDreamOPrompt,
   buildPuLIDFluxFramePrompt,
   buildPhotoMakerData,
   buildProviderData,
@@ -436,5 +440,80 @@ describe('gender/hairstyle lock (v0.9.2)', () => {
     expect(buildIdentityFramePrompt('base visible pores never in profile')).toContain('never feminised');
     expect(buildPuLIDFluxFramePrompt('base visible pores never in profile')).toContain('no bob or fringe added');
     expect(buildEditFramePrompt('base visible pores never in profile')).toContain('do not feminise or masculinise');
+  });
+});
+
+import { buildFrameBrief } from '../lib/prompt';
+import { outfitOptions, sceneOptions } from '../constants';
+
+describe('precise per-provider prompts (v0.9.4)', () => {
+  const haldi = sceneOptions.haldiMorning;
+  const brief = buildFrameBrief(haldi, outfitOptions.haldiYellow, haldi.poseFocus[0], 1);
+  const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
+
+  it('FireRed: invariants first, change-only list, finish + avoid', () => {
+    const prompt = buildFireRedEditPrompt(brief);
+    expect(prompt).toContain('only identity source');
+    expect(prompt).toContain('KEEP UNCHANGED');
+    expect(prompt).toContain('identical face geometry');
+    expect(prompt).toContain('(eyes, nose, lips, jawline, cheekbones)');
+    expect(prompt).toContain('swap/merge their identities');
+    expect(prompt).toContain('CHANGE ONLY');
+    expect(prompt).toContain('brass bowl of turmeric paste');
+    expect(prompt).toContain('visible pores');
+    expect(prompt).toContain('Avoid: waxy/plastic skin');
+    expect(prompt.indexOf('KEEP UNCHANGED')).toBeLessThan(prompt.indexOf('CHANGE ONLY'));
+  });
+
+  it('Qwen: command first, keep-list repeated at the end', () => {
+    const prompt = buildQwenEditPrompt(brief);
+    expect(prompt.startsWith('Show the same couple from Picture 1')).toBe(true);
+    expect(prompt).toContain('Keep unchanged: both people exactly as in Picture 1');
+    expect(prompt).toContain('identical face geometry');
+    expect(prompt.indexOf('Keep unchanged')).toBeGreaterThan(prompt.indexOf('visible pores'));
+  });
+
+  it('klein: short prose, identity once, partner split, no tag spam', () => {
+    const prompt = buildFlux2KleinPrompt(brief);
+    expect(prompt).toContain('only for the main person');
+    expect(prompt).toContain('exact ' +
+      'face geometry');
+    expect(prompt).toContain('clearly different person');
+    expect(prompt).toContain('never in profile');
+    expect(prompt).not.toContain('KEEP UNCHANGED');
+    expect(words(prompt)).toBeLessThanOrEqual(130);
+  });
+
+  it('DreamO: descriptive prose, identity front-loaded', () => {
+    const prompt = buildDreamOPrompt(brief);
+    expect(prompt).toContain('Identity first:');
+    expect(prompt).toContain('identical face geometry');
+    expect(prompt).toContain('Wardrobe:');
+    expect(prompt).toContain('visible pores');
+  });
+
+  it('buildProviderPrompt uses the brief when given', () => {
+    expect(buildProviderPrompt(provider('firered'), 'Base.', brief)).toContain('KEEP UNCHANGED');
+    expect(buildProviderPrompt(provider('flux2-klein'), 'Base.', brief)).not.toContain('Base.');
+    expect(buildProviderPrompt(provider('qwen2511'), 'Base.', brief)).toContain('Show the same couple');
+    expect(buildProviderPrompt(provider('dreamo'), 'Base.', brief)).toContain('Identity first:');
+    expect(buildProviderPrompt(provider('pulid-flux'), 'Base.', brief)).toContain('Strong identity preservation');
+  });
+
+  it('word budgets hold for every scene/outfit/frame', () => {
+    for (const scene of Object.values(sceneOptions)) {
+      for (const outfit of Object.values(outfitOptions)) {
+        for (let i = 0; i < 4; i += 1) {
+          const b = buildFrameBrief(scene, outfit, scene.poseFocus[i % scene.poseFocus.length], i);
+          expect(words(buildFireRedEditPrompt(b))).toBeLessThanOrEqual(240);
+          expect(words(buildQwenEditPrompt(b))).toBeLessThanOrEqual(240);
+          expect(words(buildFlux2KleinPrompt(b))).toBeLessThanOrEqual(130);
+          expect(words(buildDreamOPrompt(b))).toBeLessThanOrEqual(270);
+          for (const prompt of [buildFireRedEditPrompt(b), buildFlux2KleinPrompt(b)]) {
+            expect(prompt).not.toMatch(/deeply saturated|glowing skin|soft focus/i);
+          }
+        }
+      }
+    }
   });
 });

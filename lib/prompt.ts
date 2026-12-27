@@ -29,11 +29,15 @@ import type { Outfit, Scene } from '../types';
  *    instead of a generic "cinematic lighting" wish.
  *
  * Per-provider tuning lives in lib/identity.ts (buildProviderPrompt):
- * DreamO/PuLID-FLUX get this full natural-language prompt, Qwen gets
- * instruction-style edit wording, SDXL/PhotoMaker batch get a compact
+ * instruction editors (FireRed/Qwen) get a short command with an
+ * explicit keep-unchanged list, FLUX.2 klein distilled gets <=130
+ * words of prose (it drops clauses past ~100), DreamO/PuLID-FLUX get
+ * descriptive identity prompts, SDXL/PhotoMaker batch get a compact
  * keyword prompt, Pollinations concept gets the 'concept' variant
- * (generic couple, no identity claim). The prompt viewer shows this
- * frame prompt — the exact text the primary engine receives.
+ * (generic couple, no identity claim). All variants are built from
+ * the same structured FrameBrief below so scene/action/wardrobe can
+ * never drift between engines. The prompt viewer shows this frame
+ * prompt (the full brief in prose).
  */
 
 export interface PosePick {
@@ -117,12 +121,13 @@ export function restrainCatalogueCopy(text: string): string {
 
 /** Identity lock: front-loaded, because FLUX weights early tokens. */
 export const IDENTITY_LOCK =
-  'The main person is the exact person from the reference photo: same face, ' +
-  'same gender presentation, hairstyle, hair length, parting, hairline, skin ' +
-  'tone and build, not beautified. A man stays clearly a man with his own ' +
-  'hair — never feminised, never given a bob, fringe, bangs unless in the ' +
-  'reference; a woman stays clearly a woman, never masculinised. No hair ' +
-  'borrowed from the partner.';
+  'The main person is the exact person from the reference photo: same face ' +
+  'geometry (eye shape and spacing, nose, lips, jawline, cheekbones), same ' +
+  'age, gender presentation, hairstyle, hair length, parting, hairline, skin ' +
+  'tone, build and distinctive marks, not beautified or slimmed. A man stays ' +
+  'clearly a man with his own hair — never feminised, never given a bob, ' +
+  'fringe, bangs unless in the reference; a woman stays clearly a woman, ' +
+  'never masculinised. No hair borrowed from the partner.';
 
 /**
  * The partner is AI-generated in identity mode; without an explicit
@@ -433,6 +438,57 @@ export function cleanPoseForPrompt(poseDescription: string): string {
 
 export type PromptVariant = 'identity' | 'concept';
 
+function trimWords(text: string, max: number): string {
+  return text.split(/\s+/).filter(Boolean).slice(0, max).join(' ').replace(/[,;:]$/, '');
+}
+
+/**
+ * Structured brief for one frame — the single source every provider
+ * prompt is built from (lib/identity.ts). Fields are pre-trimmed and
+ * catalogue-restrained so per-provider builders can spend their word
+ * budget on identity instructions, not mood copy. Editors
+ * (FireRed/Qwen) and distilled FLUX.2 klein follow short, precise
+ * instructions far better than a 300-word paragraph.
+ */
+export interface FrameBrief {
+  /** e.g. "waist-up medium shot, 50mm at f/2.8, eye-level, ..." */
+  shot: string;
+  /** Physical staged action, no trailing period. */
+  action: string;
+  location: string;
+  lighting: string;
+  wardrobe: string;
+  grade: string;
+}
+
+export function buildFrameBrief(
+  scene: Scene,
+  outfit: Outfit,
+  poseDescription: string,
+  frameIndex = 0,
+): FrameBrief {
+  const plan = framePlan(frameIndex);
+  const staging = stageAction(poseDescription);
+  // A matched staging already says the action physically; repeating the
+  // caption only wastes the model's token budget. Unmatched poses keep
+  // their caption text plus the generic candid staging.
+  const action =
+    staging === GENERIC_STAGING
+      ? `${cleanPoseForPrompt(poseDescription)} — ${staging}`
+      : staging;
+  return {
+    shot: `${plan.shot}, ${plan.lens} at ${plan.aperture}, ${plan.composition}`,
+    action: trimWords(action, 34),
+    location: trimWords(restrainCatalogueCopy(scene.scene), 26),
+    lighting: lightingFor(scene).replace(/\.$/, ''),
+    wardrobe: trimWords(
+      restrainCatalogueCopy(outfit.description).split('. ').slice(0, 2).join('. '),
+      30,
+    ),
+    grade: trimWords(restrainCatalogueCopy(scene.styleLock), 12),
+  };
+}
+
 /**
  * Full photographer-grade prompt for one frame. `frameIndex` selects
  * the shot plan; `variant` is 'identity' (face-matched engines: lock
@@ -446,32 +502,7 @@ export function buildFramePrompt(
   frameIndex = 0,
   variant: PromptVariant = 'identity',
 ): string {
-  const plan = framePlan(frameIndex);
-  const staging = stageAction(poseDescription);
-  // A matched staging already says the action physically; repeating the
-  // caption only wastes the model's token budget. Unmatched poses keep
-  // their caption text plus the generic candid staging.
-  const action =
-    staging === GENERIC_STAGING
-      ? `${cleanPoseForPrompt(poseDescription)} — ${staging}`
-      : staging;
-  const outfitText = restrainCatalogueCopy(outfit.description)
-    .split('. ')
-    .slice(0, 2)
-    .join('. ')
-    .split(/\s+/)
-    .slice(0, 38)
-    .join(' ')
-    .replace(/[,;:]?$/, '.');
-  const sceneText = restrainCatalogueCopy(scene.scene)
-    .split(/\s+/)
-    .slice(0, 32)
-    .join(' ')
-    .replace(/[,;:]?$/, '.');
-  const gradeText = restrainCatalogueCopy(scene.styleLock)
-    .split(/\s+/)
-    .slice(0, 14)
-    .join(' ');
+  const brief = buildFrameBrief(scene, outfit, poseDescription, frameIndex);
   const subject =
     variant === 'identity'
       ? `Real vertical 9:16 pre-wedding photograph of a couple. ${IDENTITY_LOCK} ${PARTNER_DIFFERENTIATION}`
@@ -479,12 +510,11 @@ export function buildFramePrompt(
         `clearly different people. ${PARTNER_DIFFERENTIATION}`;
   return [
     `${subject} ${FRONTAL_FACES}`,
-    `Shot: ${plan.shot}, ${plan.lens} at ` +
-      `${plan.aperture}, ${plan.composition}.`,
-    `Action: ${action}. ${SAFE_HANDS}`,
-    `Location: ${sceneText} ${lightingFor(scene)}`,
-    `Wardrobe: ${outfitText} ${WARDROBE_REALISM}`,
-    `Grade: ${gradeText}. ${COLOUR_RESTRAINT}`,
+    `Shot: ${brief.shot}.`,
+    `Action: ${brief.action}. ${SAFE_HANDS}`,
+    `Location: ${brief.location}. ${brief.lighting}.`,
+    `Wardrobe: ${brief.wardrobe}. ${WARDROBE_REALISM}`,
+    `Grade: ${brief.grade}. ${COLOUR_RESTRAINT}`,
     SKIN_AND_EXPRESSION,
   ].join('\n');
 }

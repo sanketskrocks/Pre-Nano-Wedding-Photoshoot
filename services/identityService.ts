@@ -8,6 +8,7 @@ import {
   runIdentityChain,
   type IdentityProvider,
 } from '../lib/identity';
+import type { FrameBrief } from '../lib/prompt';
 
 /**
  * Face-matched generation through free Hugging Face Spaces, in chain
@@ -239,13 +240,15 @@ const promptFor = buildProviderPrompt;
 export async function generateFaceMatchedImages(options: {
   photo: Blob;
   framePrompts: string[];
+  /** Structured per-frame briefs for model-shaped provider prompts. */
+  frameBriefs?: FrameBrief[];
   setPrompt: string;
   seed: number;
   onProgress: (progress: IdentityProgress) => void;
   onFrame?: (frameIndex: number, frame: IdentityFrameOutcome) => void;
   signal?: AbortSignal;
 }): Promise<IdentityResult> {
-  const { photo, framePrompts, setPrompt, seed, onProgress, onFrame, signal } = options;
+  const { photo, framePrompts, frameBriefs, setPrompt, seed, onProgress, onFrame, signal } = options;
   const frameCount = framePrompts.length;
   const uploadedPaths = new Map<string, Promise<string>>();
 
@@ -277,7 +280,7 @@ export async function generateFaceMatchedImages(options: {
     const uploadedPath = await uploadedPathFor(provider);
     const data = buildProviderData(
       provider,
-      promptFor(provider, basePrompt),
+      promptFor(provider, basePrompt, frameIndex === undefined ? undefined : frameBriefs?.[frameIndex]),
       uploadedPath,
       callSeed,
       samples,

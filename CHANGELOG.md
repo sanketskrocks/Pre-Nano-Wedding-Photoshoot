@@ -3,6 +3,27 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.4] - 2026-12-27
+
+### Changed
+
+- **Precise, model-shaped prompts per engine** (maintainer direction:
+  models work better with good-quality precise instructions).
+  Research on current prompt practice for each engine, then a
+  structured per-frame brief (shot/action/location/lighting/
+  wardrobe/grade, catalogue-restrained) feeds distinct builders:
+  FireRed gets an instruction edit with an explicit KEEP-UNCHANGED
+  identity list (face geometry, gender, hairstyle, skin tone, age,
+  marks) before a CHANGE-ONLY list; Qwen gets a direct command with
+  the keep-list repeated at the end; FLUX.2 [klein] distilled gets
+  short connected prose (<=130 words — distilled klein drops clauses
+  past ~100); DreamO/PuLID-FLUX get descriptive identity-first prose
+  with partner differentiation. Every variant states what must never
+  change, exact scene/wardrobe/camera/light specifics, unretouched
+  skin finish and an avoid list; word budgets are unit-tested across
+  every scene/outfit/frame. No generation quota burned; live A/B
+  still pending.
+
 ## [0.9.3] - 2026-12-27
 
 ### Added

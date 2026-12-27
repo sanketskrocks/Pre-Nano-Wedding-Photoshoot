@@ -36,8 +36,10 @@ Always run typecheck, tests and build before proposing a change as done.
 - Per-frame prompts keep faces frontal/three-quarter (never profile).
   Prompt craft lives in `lib/prompt.ts` (shot-plan variation, physical
   action staging, skin/colour realism, partner differentiation,
-  catalogue-copy restraint) with per-provider variants + expanded
-  negatives in `lib/identity.ts`. Never reintroduce oversaturation /
+  catalogue-copy restraint) feeding a structured FrameBrief;
+  per-provider precise prompts (FireRed/Qwen keep-unchanged +
+  change-only, klein <=130-word prose, DreamO/PuLID descriptive)
+  + expanded negatives in `lib/identity.ts`, word budgets tested. Never reintroduce oversaturation /
   soft-focus / glowing-skin language into prompts or catalogue copy.
   DreamO's preprocessing face-crop gallery must never be shown as a frame.
 - The photo is uploaded only in face-matched mode, only after the

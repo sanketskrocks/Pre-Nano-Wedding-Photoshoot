@@ -204,7 +204,8 @@ describe('identity lock + caption honesty (v0.9.2 live-test fixes)', () => {
   it('locks gender presentation and hairstyle, forbids bob/fringe transfer', () => {
     const prompt = buildFramePrompt(sceneOptions.haldiMorning, outfitOptions.haldiYellow,
       sceneOptions.haldiMorning.poseFocus[0], 0, 'identity');
-    expect(prompt).toContain('same gender presentation');
+    expect(prompt).toContain('gender presentation');
+    expect(prompt).toContain('face geometry');
     expect(prompt).toContain('never feminised');
     expect(prompt).toContain('never given a bob, fringe, bangs');
     expect(prompt).toContain('no bob and no fringe');
