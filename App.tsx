@@ -9,7 +9,7 @@ import { GeneratedImage, GenerationMode, Message, SceneKey, OutfitKey } from './
 import { generateFaceMatchedImages } from './services/identityService';
 import { generateConceptImage } from './services/freeImageService';
 import { sceneOptions, outfitOptions } from './constants';
-import { buildFramePrompt, buildIdentitySetPrompt, pickPoses } from './lib/prompt';
+import { buildFramePrompt, buildIdentitySetPrompt, frameCaption, pickPoses } from './lib/prompt';
 import { createPreviewImages } from './lib/demo';
 import { frameSeeds, runSequentialQueue } from './lib/pollinations';
 import { composeContactSheet } from './lib/contactSheet';
@@ -172,7 +172,7 @@ const App: React.FC = () => {
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
         id: i + 1,
         url: null,
-        title: `${i + 1}. ${pose.title}`,
+        title: `${i + 1}. ${frameCaption(pose.description, i)}`,
         prompt: framePrompts[i],
         status: 'loading',
         statusText: 'Waiting for the free face-matching service…',
@@ -253,7 +253,7 @@ const App: React.FC = () => {
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
         id: i + 1,
         url: null,
-        title: `${i + 1}. ${pose.title}`,
+        title: `${i + 1}. ${frameCaption(pose.description, i)}`,
         prompt: buildFramePrompt(scene, outfit, pose.description, i, 'concept'),
         status: 'loading',
         statusText: 'Waiting in the free queue…',
@@ -439,7 +439,12 @@ const App: React.FC = () => {
             : '';
       const blob = await composeContactSheet(frames, `${sceneLabel}${suffix}`);
       downloadBlob(blob, contactSheetDownloadName(sceneLabel));
-      showMessage('Contact sheet downloaded — all frames in one PNG.', 'success');
+      showMessage(
+        frames.length === generatedImages.length
+          ? `Contact sheet downloaded — all ${frames.length} frames in one PNG.`
+          : `Contact sheet downloaded — ${frames.length} of ${generatedImages.length} frames (the rest did not finish).`,
+        'success',
+      );
     } catch (error) {
       console.error('Contact sheet failed:', error);
       showMessage(

@@ -136,7 +136,7 @@ describe('prompt engineering', () => {
     expect(prompt).toContain('Haldi scene.');
     expect(prompt).toContain('look directly at the camera');
     expect(prompt).toContain('never in profile');
-    expect(prompt).toContain('natural skin texture');
+    expect(prompt).toContain('visible pores');
     expect(prompt).toContain('exact face');
   });
 
@@ -356,5 +356,21 @@ describe('parseSseBuffer', () => {
   it('parses the bare quota error event', () => {
     const { events } = parseSseBuffer('event: error\ndata: null\n\n');
     expect(events).toEqual([{ event: 'error', data: 'null' }]);
+  });
+});
+
+describe('gender/hairstyle lock (v0.9.2)', () => {
+  it('negatives forbid gender swap and bob/fringe transfer', () => {
+    for (const neg of [ANTI_WAXY_NEGATIVE_PROMPT, IDENTITY_NEGATIVE_PROMPT]) {
+      expect(neg).toContain('gender swap');
+      expect(neg).toContain('feminised man');
+      expect(neg).toContain('bob haircut on a man');
+      expect(neg).toContain('hairstyle change');
+    }
+  });
+  it('every provider prompt locks gender + hair', () => {
+    expect(buildIdentityFramePrompt('base visible pores never in profile')).toContain('never feminised');
+    expect(buildPuLIDFluxFramePrompt('base visible pores never in profile')).toContain('no bob or fringe added');
+    expect(buildEditFramePrompt('base visible pores never in profile')).toContain('do not feminise or masculinise');
   });
 });

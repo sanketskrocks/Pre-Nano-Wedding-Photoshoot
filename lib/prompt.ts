@@ -118,7 +118,11 @@ export function restrainCatalogueCopy(text: string): string {
 /** Identity lock: front-loaded, because FLUX weights early tokens. */
 export const IDENTITY_LOCK =
   'The main person is the exact person from the reference photo: same face, ' +
-  'hairstyle, skin tone and build, unchanged, not beautified.';
+  'same gender presentation, hairstyle, hair length, parting, hairline, skin ' +
+  'tone and build, not beautified. A man stays clearly a man with his own ' +
+  'hair — never feminised, never given a bob, fringe, bangs unless in the ' +
+  'reference; a woman stays clearly a woman, never masculinised. No hair ' +
+  'borrowed from the partner.';
 
 /**
  * The partner is AI-generated in identity mode; without an explicit
@@ -128,31 +132,29 @@ export const IDENTITY_LOCK =
  * identity in the uploaded photo.
  */
 export const PARTNER_DIFFERENTIATION =
-  'Their partner is a clearly different person, different face shape and ' +
-  'hairstyle, never a copy, twin or sibling: if the partner is the woman, ' +
-  'long dark wavy hair over one shoulder, soft natural makeup; if the man, ' +
-  'short neat dark hair, clean-shaven.';
+  'Their partner is a clearly different person — own face shape, gender ' +
+  'presentation and hairstyle, never a copy, twin, sibling or gender-swapped main ' +
+  'person: if the woman, long dark wavy hair, no fringe, natural makeup; ' +
+  'if the man, short neat dark hair, natural hairline, no bob and no fringe. ' +
+  'Two hairstyles, two people.';
 
 export const SKIN_AND_EXPRESSION =
-  'Real unretouched skin: visible pores, fine texture, natural shine, ' +
-  'individual hair strands, natural teeth, moist eyes with catchlights. ' +
-  'Candid mid-moment expressions, relaxed asymmetric smiles, eyes crinkling ' +
-  'with genuine laughter — never a stiff posed grin.';
+  'Real unretouched matte skin, never waxy or plastic: visible pores, fine ' +
+  'lines, uneven tone, small blemishes kept, faint sheen only, no ' +
+  'airbrushing, no beauty filter. Hair strands, natural teeth, catchlights. ' +
+  'Candid asymmetric smiles, eyes crinkling — never a stiff posed grin.';
 
 export const COLOUR_RESTRAINT =
-  'True-to-life RAW colour: restrained saturation, clean whites, gentle ' +
-  'contrast, highlights held, no HDR glow or orange-teal filter.';
+  'True-to-life RAW colour, restrained saturation, no HDR glow.';
 
 export const SAFE_HANDS =
-  'One simple hand action only, relaxed open hands, fingers naturally ' +
-  'together, no interlocked fingers, no hands covering faces.';
+  'One simple hand action only, relaxed hands, no interlocked fingers.';
 
 export const WARDROBE_REALISM =
-  'Real fabric weave, soft folds and slight creases; small realistic jewellery.';
+  'Real fabric weave, soft folds; small realistic jewellery.';
 
 export const FRONTAL_FACES =
-  'Both faces toward the camera, front-facing or gentle three-quarter, ' +
-  'never in profile, both in sharp focus.';
+  'Both faces to camera, front or gentle three-quarter, never in profile, sharp.';
 
 export interface FramePlan {
   shot: string;
@@ -172,32 +174,28 @@ export const FRAME_PLANS: FramePlan[] = [
     lens: '85mm',
     aperture: 'f/2.0',
     composition:
-      'eye-level camera, faces large in the upper third of the frame, ' +
-      'background melted into soft bokeh',
+      'eye-level, faces large, soft bokeh background',
   },
   {
     shot: 'waist-up medium shot',
     lens: '50mm',
     aperture: 'f/2.8',
     composition:
-      'eye-level camera with breathing room around the couple so the ' +
-      'action and props read clearly',
+      'eye-level, breathing room, action and props clear',
   },
   {
     shot: 'three-quarter-length wide environmental shot',
     lens: '35mm',
     aperture: 'f/4',
     composition:
-      'slightly low camera angle, couple placed in the lower half with the ' +
-      'location telling the story around them, faces still clear and in focus',
+      'slightly low angle, couple in lower half, location around them, faces clear',
   },
   {
     shot: 'medium-close intimate shot',
     lens: '70mm',
     aperture: 'f/2.2',
     composition:
-      'couple off-centre on a rule-of-thirds line, a soft out-of-focus ' +
-      'foreground element at one edge of the frame for depth',
+      'off-centre rule-of-thirds line, soft foreground edge for depth',
   },
 ];
 
@@ -212,107 +210,134 @@ export function framePlan(frameIndex: number): FramePlan {
  * frozen mid-air"). Each rule names what is seen, where hands are,
  * and keeps the action simple enough for correct anatomy.
  */
-const ACTION_STAGING: [RegExp, string][] = [
+const ACTION_STAGING: [RegExp, string, string][] = [
+  [
+    /smears on both cheeks|foreheads gently touching/i,
+    'visible golden turmeric paste smears already on both cheeks, ' +
+      'foreheads gently touching, eyes open and smiling at the camera, ' +
+      'hands resting low and relaxed',
+    'turmeric smears on both cheeks, foreheads gently touching',
+  ],
   [
     /dabbing turmeric|turmeric paste/i,
     'one partner\u2019s fingertips, coated in golden turmeric paste, gently ' +
       'touch the other\u2019s cheek leaving a visible smear of paste; a small ' +
       'brass bowl of turmeric paste held low in the free hand; both mid-laugh',
+    'dabbing turmeric paste on a cheek, brass bowl in hand',
   ],
   [
     /showering.*petals|petals.*shower|fallen petals/i,
     'loose petals frozen mid-air above and around them, petals falling ' +
       'through the frame, a few petals resting in their hair and on their ' +
       'shoulders, hands raised open after tossing the petals',
+    'petals tossed in the air, falling around them',
   ],
   [
     /henna palms|hennaed hands.*camera|palms toward/i,
     'both hennaed palms held up toward the camera with fingers together, ' +
       'intricate henna patterns visible, faces smiling just behind the hands',
+    'hennaed palms held up to the camera',
   ],
   [
     /applying.*henna|henna motif/i,
     'one partner carefully drawing a small henna motif on the other\u2019s ' +
       'open palm with a henna cone, both looking up mid-laugh',
+    'drawing a henna motif on an open palm',
   ],
   [
     /twirl|spinning|dancing|mid-dance|dance/i,
     'caught mid-dance: skirt or dupatta fabric swinging with the turn, ' +
       'slight motion in the fabric only, faces sharp and laughing',
+    'caught mid-dance, fabric swinging',
   ],
   [
     /dip/i,
     'a gentle supported dip, one arm securely around the partner\u2019s back, ' +
       'both laughing, faces turned to the camera',
+    'a gentle supported dip, laughing',
   ],
   [
     /lift/i,
     'a playful lift with secure hands at the waist, dress fabric flowing, ' +
       'both laughing, faces clear',
+    'a playful lift, laughing',
   ],
   [
     /walking|walk|stroll|chase|running|run/i,
     'caught mid-stride walking toward the camera, one foot forward, ' +
       'clothes moving naturally, glancing at each other then back to the lens',
+    'walking toward the camera, mid-stride',
   ],
   [
     /sitting|seated|sit /i,
     'seated naturally side by side, knees angled toward each other, hands ' +
       'resting relaxed in laps or joined low between them',
+    'sitting side by side, hands relaxed',
   ],
   [
     /forehead kiss|foreheads.*touch|forehead touch/i,
     'foreheads gently touching, eyes open and smiling toward the camera, ' +
       'faces in three-quarter view so both remain clearly visible',
+    'foreheads touching, smiling at the camera',
   ],
   [
     /kiss/i,
     'a tender kiss on the cheek, the other partner smiling at the camera, ' +
       'both faces clearly visible',
+    'a kiss on the cheek, smiling at the camera',
   ],
   [
     /back hug|hug|embrace/i,
     'a warm embrace with arms around shoulders and waist, cheeks close, ' +
       'both faces turned to the camera',
+    'a warm embrace, faces to the camera',
   ],
   [
     /whisper|secret|private joke/i,
     'heads close together sharing a joke, both breaking into genuine ' +
       'laughter, faces turned toward the camera',
+    'heads close, sharing a joke, laughing',
   ],
   [
     /sparkler/i,
     'sparklers held low and away from faces, bright spark trails in the ' +
       'air, warm sparkler light modelling their faces',
+    'sparklers held low, warm light on faces',
   ],
   [
     /snowball|snow/i,
     'loose snow kicked up around their feet, snowflakes in the air, ' +
       'flushed cheeks from the cold, both laughing',
+    'snow in the air, laughing',
   ],
   [
     /splash|shallow water/i,
     'bare feet in shallow water, small splashes frozen around their ' +
       'ankles, wet hems, both laughing',
+    'bare feet in shallow water, splashing',
   ],
   [
     /umbrella|rain/i,
     'fine rain visible in the light, wet cobblestones reflecting softly, ' +
       'one umbrella held above them both, faces dry and clear',
+    'one umbrella in fine rain',
   ],
   [
     /toast|glass of wine|drink|thermos/i,
     'glasses raised in a small toast at chest height, steam or bubbles ' +
       'visible, both smiling at the camera',
+    'glasses raised in a small toast',
   ],
   [
     /blanket/i,
     'a shared blanket wrapped around both shoulders, hands holding its ' +
       'edges low, cosy and close',
+    'wrapped in a shared blanket',
   ],
   [
     /holding hands|hand in hand|hand-in-hand|joined hands/i,
     'hands joined in one simple clasp held low between them, arms relaxed',
+    'hands joined low between them',
   ],
 ];
 
@@ -328,6 +353,33 @@ export function stageAction(poseDescription: string): string {
 }
 
 /**
+ * Short caption for the action actually staged in the prompt. Captions
+ * used to repeat the raw catalogue pose while stageAction rewrote it
+ * (live 2026-12-27: a "close-up, turmeric smears, foreheads touching"
+ * caption sat under a medium dabbing shot), so the caption is now
+ * derived from the same staging rule the prompt sends.
+ */
+export function stagedActionLabel(poseDescription: string): string {
+  for (const [pattern, , label] of ACTION_STAGING) {
+    if (pattern.test(poseDescription)) return label;
+  }
+  return cleanPoseForPrompt(poseDescription).split(',')[0].trim().toLowerCase();
+}
+
+/**
+ * Frame caption = shot plan actually sent + staged action actually
+ * sent, e.g. "Waist-up medium shot — dabbing turmeric paste on a
+ * cheek, brass bowl in hand". This is the title shown in the gallery
+ * and on the contact sheet, so it can never promise a framing or
+ * action the prompt did not ask for.
+ */
+export function frameCaption(poseDescription: string, frameIndex: number): string {
+  const plan = framePlan(frameIndex);
+  const shot = plan.shot.charAt(0).toUpperCase() + plan.shot.slice(1);
+  return `${shot} — ${stagedActionLabel(poseDescription)}`;
+}
+
+/**
  * Lighting direction from the scene's time/place cues — direction,
  * source and quality, the way a photographer would brief it. Faces
  * always stay exposed; that is the identity model's lifeline.
@@ -336,40 +388,32 @@ export function lightingFor(scene: Scene): string {
   const text = `${scene.description} ${scene.scene}`.toLowerCase();
   if (/night|pitch dark|sparkler|fire|noir|bar\b/.test(text)) {
     return (
-      'Lit by the warm practical light in the scene with a soft fill on ' +
-      'their faces, deep shadows behind them but faces fully exposed and sharp.'
+      'Warm practical light, soft face fill, faces fully exposed and sharp.'
     );
   }
   if (/snow/.test(text)) {
     return (
-      'Bright daylight reflected off snow, exposure held for their faces ' +
-      'so skin keeps detail and the snow is bright but not blown out.'
+      'Daylight reflected off snow, faces exposed.'
     );
   }
   if (/twilight|dusk|blue hour|sunset|golden hour/.test(text)) {
     return (
-      'Low warm sun raking in from camera-left, long soft shadows, skin ' +
-      'tones kept natural against the evening sky, faces gently filled so ' +
-      'no face falls into shadow.'
+      'Low warm sun from camera-left, faces gently filled, natural skin tones.'
     );
   }
   if (/dawn|misty|morning|sunrise|haze/.test(text)) {
     return (
-      'Soft diffused early-morning light from the side, gentle haze in the ' +
-      'background, low contrast, faces evenly and softly exposed.'
+      'Soft diffused early-morning light, gentle haze, faces evenly exposed.'
     );
   }
   if (/loft|window|indoor|studio|museum|hall|architectural space/.test(text)) {
     return (
-      'Large soft window light falling from camera-left, gentle shadow ' +
-      'falloff across the room, faces modelled by the window light with ' +
-      'no harsh overhead shadows.'
+      'Large soft window light from camera-left, no harsh overhead shadows.'
     );
   }
   if (/rain|overcast|moody/.test(text)) {
     return (
-      'Soft overcast daylight, even and shadowless on faces, subtle wet ' +
-      'reflections in the ground, muted true-to-life tones.'
+      'Soft overcast daylight, even on faces, muted true tones.'
     );
   }
   return (
@@ -430,17 +474,17 @@ export function buildFramePrompt(
     .join(' ');
   const subject =
     variant === 'identity'
-      ? `A real vertical 9:16 pre-wedding photograph of a couple. ${IDENTITY_LOCK} ${PARTNER_DIFFERENTIATION}`
+      ? `Real vertical 9:16 pre-wedding photograph of a couple. ${IDENTITY_LOCK} ${PARTNER_DIFFERENTIATION}`
       : 'A real vertical 9:16 pre-wedding photograph of a young couple, two ' +
         `clearly different people. ${PARTNER_DIFFERENTIATION}`;
   return [
     `${subject} ${FRONTAL_FACES}`,
-    `Shot plan: ${plan.shot} on a full-frame camera, ${plan.lens} lens at ` +
+    `Shot: ${plan.shot}, ${plan.lens} at ` +
       `${plan.aperture}, ${plan.composition}.`,
     `Action: ${action}. ${SAFE_HANDS}`,
     `Location: ${sceneText} ${lightingFor(scene)}`,
-    `Wardrobe, identical across the set: ${outfitText} ${WARDROBE_REALISM}`,
-    `Grade and mood: ${gradeText}. ${COLOUR_RESTRAINT}`,
+    `Wardrobe: ${outfitText} ${WARDROBE_REALISM}`,
+    `Grade: ${gradeText}. ${COLOUR_RESTRAINT}`,
     SKIN_AND_EXPRESSION,
   ].join('\n');
 }
@@ -470,22 +514,23 @@ export function buildSetInstructions(scene: Scene, outfit: Outfit): string {
  */
 export function buildIdentitySetPrompt(scene: Scene, outfit: Outfit, poses: PosePick[]): string {
   const poseTitles = poses
-    .map((pose) => pose.title.toLowerCase().split(/\s+/).slice(0, 6).join(' '))
+    .map((pose) => pose.title.toLowerCase().split(/\s+/).slice(0, 14).join(' '))
     .join(', ');
-  const sceneLine = restrainCatalogueCopy(scene.scene).split('.')[0].split(/\s+/).slice(0, 20).join(' ');
+  const sceneLine = restrainCatalogueCopy(scene.scene).split('.')[0].split(/\s+/).slice(0, 32).join(' ');
   const outfitLine = restrainCatalogueCopy(outfit.description)
     .replace(/^[^:]+:\s*/, '')
     .split('.')[0]
     .split(/\s+/)
-    .slice(0, 26)
+    .slice(0, 32)
     .join(' ');
   return (
-    'photorealistic pre-wedding photograph, exact face identity of the main ' +
-    'person, partner a different person, different hairstyle, faces ' +
+    'photorealistic pre-wedding photograph, exact face identity, gender and ' +
+    'hairstyle of the main person unchanged, no bob, no fringe transfer, ' +
+    'partner a clearly different person, different hairstyle, faces ' +
     `front-facing, candid laughter, ${sceneLine.toLowerCase()}, ` +
     `${outfitLine.toLowerCase()}, ` +
     `varied poses: ${poseTitles}, natural skin texture with visible pores, ` +
-    'unretouched skin, true-to-life colour, 85mm lens, sharp focus'
+    'unretouched matte skin, no airbrushing, true-to-life colour, 85mm lens, sharp focus'
   );
 }
 

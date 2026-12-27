@@ -3,6 +3,29 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.2] - 2026-12-27
+
+### Fixed
+
+- **Identity/realism prompts** after a live Haldi test (frame 2
+  feminised the man with a bob/fringe, identity bleed, waxy skin):
+  main person's gender presentation, hairstyle, hair length and
+  hairline are now explicitly locked (never feminised/masculinised,
+  no bob/fringe unless in the reference), the partner is a clearly
+  different person with a different hairstyle, negatives forbid
+  gender swap and fringe transfer, and skin direction is matte
+  unretouched with pores/fine lines/blemishes, no airbrushing.
+- **Captions match the prompt sent**: frame titles are now derived
+  from the shot plan + staged action actually sent (the turmeric-
+  smear pose previously captioned a close-up while the prompt staged
+  dabbing; that pose now stages smears + foreheads touching).
+- UI: FRAME badge no longer overlaps quota/error text; contact-sheet
+  toast reports "3 of 4 frames" on partial sets instead of claiming
+  all frames; Regenerate/Download buttons no longer clip on mobile;
+  scene sample previews no longer show a blank white oval overlay;
+  disabled Generate now looks disabled; reference preview shows the
+  whole photo without cropping faces at the top.
+
 ## [0.9.1] - 2026-12-26
 
 ### Changed

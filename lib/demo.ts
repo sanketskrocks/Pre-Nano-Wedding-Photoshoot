@@ -1,5 +1,5 @@
 import type { GeneratedImage, Outfit, Scene } from '../types';
-import { buildFramePrompt, pickPoses } from './prompt';
+import { buildFramePrompt, frameCaption, pickPoses } from './prompt';
 
 /**
  * Instant preview: lets anyone explore the full UI — scene/outfit
@@ -98,10 +98,10 @@ export function createPreviewImages(
     url: previewCardDataUri({
       sceneDescription: scene.description,
       outfitName: outfit.name,
-      poseTitle: pose.title,
+      poseTitle: frameCaption(pose.description, i),
       frameNumber: i + 1,
     }),
-    title: `${i + 1}. ${pose.title}`,
+    title: `${i + 1}. ${frameCaption(pose.description, i)}`,
     // Carry the real prompt so prompt transparency and the concept brief
     // work identically in preview mode.
     prompt: buildFramePrompt(scene, outfit, pose.description, i, 'identity'),

@@ -106,6 +106,8 @@ export const IDENTITY_NEGATIVE_PROMPT =
   'CGI, 3d render, cartoon, illustration, painting, doll-like, uncanny, ' +
   'oversaturated, neon colours, HDR glow, orange-teal filter, blown highlights, ' +
   'identical twins, same face on both people, same hairstyle on both people, ' +
+  'gender swap, feminised man, masculinised woman, bob haircut on a man, ' +
+  'fringe transfer, bangs on the wrong person, hairstyle change, ' +
   'stiff posed smile, stock-photo stiffness, studio backdrop, ' +
   'flaws in the eyes, flaws in the face, asymmetric eyes, distorted face, ' +
   'deformed hands, extra fingers, missing fingers, fused fingers, extra limbs, ' +
@@ -121,6 +123,8 @@ export const ANTI_WAXY_NEGATIVE_PROMPT =
   'illustration, painting, oversaturated, neon colours, HDR glow, ' +
   'orange-teal filter, blown highlights, shiny forehead, identical twins, ' +
   'same face on both people, same hairstyle on both people, siblings, ' +
+  'gender swap, feminised man, masculinised woman, bob haircut on a man, ' +
+  'fringe or bangs transferred from the partner, hairstyle change, ' +
   'stiff posed smile, frozen grin, stock-photo stiffness, studio backdrop, ' +
   'deformed hands, extra fingers, missing fingers, fused fingers, extra limbs, ' +
   'distorted face, asymmetric eyes, crossed eyes, bad teeth, ' +
@@ -128,10 +132,12 @@ export const ANTI_WAXY_NEGATIVE_PROMPT =
 
 /** Photorealism block appended to every FLUX identity prompt. */
 export const PHOTOREALISM_BLOCK =
-  'Real unretouched skin, natural skin texture with visible pores, natural shine, ' +
-  'individual hair strands, candid mid-moment expressions, true-to-life ' +
-  'colour with restrained saturation, realistic fabric weave, sharp focus ' +
-  'on the faces, photographed like a well-exposed RAW wedding photograph.';
+  'Real unretouched matte skin, never waxy or plastic: visible pores, ' +
+  'fine lines, slight uneven tone and small natural blemishes kept, no ' +
+  'airbrushing or beauty filter, individual hair strands, candid ' +
+  'mid-moment expressions, true-to-life colour with restrained ' +
+  'saturation, realistic fabric weave, sharp focus on the faces, ' +
+  'photographed like a well-exposed RAW wedding photograph.';
 
 /**
  * Frontal-face direction: identity transfer is only verifiable (and
@@ -155,9 +161,11 @@ export function buildIdentityFramePrompt(basePrompt: string): string {
   const realism = base.includes('visible pores') ? '' : `\n${PHOTOREALISM_BLOCK}`;
   const frontal = base.includes('never in profile') ? '' : ` ${FRONTAL_FACE_INSTRUCTION}`;
   return (
-    `${base}\nIdentity first: the main person keeps the exact face, hairstyle ` +
-    `and skin tone from the reference photo; the partner stays a clearly ` +
-    `different person.${frontal}${realism}`
+    `${base}\nIdentity first: the main person keeps the exact face, gender ` +
+    `presentation, hairstyle, hair length and skin tone from the reference ` +
+    `photo — never feminised or masculinised, never given a bob or fringe ` +
+    `that is not in the reference; the partner stays a clearly different ` +
+    `person with a different hairstyle.${frontal}${realism}`
   );
 }
 
@@ -173,8 +181,10 @@ export function buildPuLIDFluxFramePrompt(basePrompt: string): string {
   return (
     `${base}\nStrong identity preservation: the main person must be ` +
     `recognisably the same individual as in the reference photo — same face ` +
-    `structure, eyes, nose, smile and hairstyle. Do not transfer the main ` +
-    `person's face or hairstyle onto the partner.${frontal}${realism}`
+    `structure, eyes, nose, smile, gender presentation and hairstyle, hair ` +
+    `length unchanged, no bob or fringe added. Do not transfer the main ` +
+    `person's face, gender or hairstyle onto the partner, or the partner's ` +
+    `onto them.${frontal}${realism}`
   );
 }
 
@@ -190,9 +200,11 @@ export function buildEditFramePrompt(basePrompt: string): string {
   const realism = base.includes('visible pores') ? '' : `\n${PHOTOREALISM_BLOCK}`;
   return (
     'Edit this photo into a new pre-wedding photograph. ' +
-    'Keep both people exactly the same: identical faces, hairstyles, skin tone ' +
-    'and build as in the original photo — do not change, beautify or slim ' +
-    'their faces, and do not swap their identities. ' +
+    'Keep both people exactly the same: identical faces, gender ' +
+    'presentation, hairstyles and hair length, skin tone and build as in ' +
+    'the original photo — do not change, beautify or slim their faces, do ' +
+    'not feminise or masculinise either person, do not add a bob or fringe, ' +
+    'and do not swap their identities or hairstyles. ' +
     'Change only the location, outfits, pose, lighting and camera framing ' +
     'to match this brief:\n' +
     `${base}${base.includes('never in profile') ? '' : `\n${FRONTAL_FACE_INSTRUCTION}`}${realism}`

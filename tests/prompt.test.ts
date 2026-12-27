@@ -6,6 +6,7 @@ import {
   buildPhotoMakerPrompt,
   buildSetInstructions,
   cleanPoseForPrompt,
+  frameCaption,
   framePlan,
   lightingFor,
   pickPoses,
@@ -106,8 +107,8 @@ describe('prompt building', () => {
     const prompt = buildFramePrompt(sceneOptions.haldiMorning, outfitOptions.haldiYellow,
       sceneOptions.haldiMorning.poseFocus[0], 0, 'identity');
     expect(prompt).toContain('clearly different person');
-    expect(prompt).toContain('different face shape and hairstyle');
-    expect(prompt).toContain('never a copy, twin or sibling');
+    expect(prompt).toContain('own face shape');
+    expect(prompt).toContain('never a copy, twin, sibling');
     expect(prompt).toContain('long dark wavy hair');
     expect(prompt).toContain('short neat dark hair');
   });
@@ -179,8 +180,8 @@ describe('identity prompts', () => {
   it('compact SDXL set prompt keeps identity, partner split and realism terms', () => {
     const poses = pickPoses(scene, 4, seededRandom([0, 0.5, 0.99, 0.25]));
     const prompt = buildIdentitySetPrompt(scene, outfit, poses);
-    expect(prompt).toContain('exact face identity of the main');
-    expect(prompt).toContain('partner a different person, different hairstyle');
+    expect(prompt).toContain('exact face identity, gender and');
+    expect(prompt).toContain('partner a clearly different person, different hairstyle');
     expect(prompt).toContain('visible pores');
     expect(prompt).toContain('true-to-life colour');
     for (const pose of poses) {
@@ -196,5 +197,33 @@ describe('identity prompts', () => {
 
   it('strips markdown emphasis from catalogue copy', () => {
     expect(stripMarkdown('**bold**  and   spaced')).toBe('bold and spaced');
+  });
+});
+
+describe('identity lock + caption honesty (v0.9.2 live-test fixes)', () => {
+  it('locks gender presentation and hairstyle, forbids bob/fringe transfer', () => {
+    const prompt = buildFramePrompt(sceneOptions.haldiMorning, outfitOptions.haldiYellow,
+      sceneOptions.haldiMorning.poseFocus[0], 0, 'identity');
+    expect(prompt).toContain('same gender presentation');
+    expect(prompt).toContain('never feminised');
+    expect(prompt).toContain('never given a bob, fringe, bangs');
+    expect(prompt).toContain('no bob and no fringe');
+    expect(prompt).toContain('never waxy or plastic');
+    expect(prompt).toContain('no airbrushing, no beauty filter');
+  });
+
+  it('caption matches the shot plan and staged action actually sent', () => {
+    const haldi = sceneOptions.haldiMorning;
+    // Regression: this pose used to caption "close-up ... smears ...
+    // foreheads touching" while the prompt staged a dabbing action.
+    const smear = frameCaption(haldi.poseFocus[3], 1);
+    expect(smear).toBe('Waist-up medium shot — turmeric smears on both cheeks, foreheads gently touching');
+    const prompt = buildFramePrompt(haldi, outfitOptions.haldiYellow, haldi.poseFocus[3], 1);
+    expect(prompt).toContain('waist-up medium shot');
+    expect(prompt).toContain('smears already on both cheeks');
+    expect(prompt).not.toContain('dabbing');
+    expect(frameCaption(haldi.poseFocus[0], 0)).toContain('dabbing turmeric paste');
+    expect(frameCaption(haldi.poseFocus[1], 2)).toContain('wide environmental shot');
+    expect(frameCaption(haldi.poseFocus[1], 2)).toContain('sitting side by side');
   });
 });
