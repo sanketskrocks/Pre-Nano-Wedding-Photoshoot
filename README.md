@@ -18,28 +18,22 @@ matched to your photo** by free image-edit models (best-effort).
 ![Instant-preview contact sheet: four clearly labelled PREVIEW placeholder concept cards](docs/demo-contact-sheet.svg)
 
 *Above: instant-preview placeholder cards. Face-matched mode generates
-real frames with your main face preserved, and exports the same way.*
+real frames edited from your photo, both faces best-effort, and exports the same way.*
 
 ## How face matching works (honestly)
 
 - **Face-matched mode (default)** sends your photo + one prompt per
-  frame to a chain of free Hugging Face Spaces, best realism first:
-  [FireRed-Image-Edit-1.0-Fast](https://huggingface.co/spaces/prithivMLmods/FireRed-Image-Edit-1.0-Fast)
-  (whole-photo edit, both faces best-effort, smallest free-GPU request)
-  → [FLUX.2 [klein] 9B](https://huggingface.co/spaces/black-forest-labs/FLUX.2-klein-9B)
-  (Black Forest Labs, realism) →
-  [DreamO](https://huggingface.co/spaces/ByteDance/DreamO) →
-  [Qwen-Image-Edit-2511-Fast](https://huggingface.co/spaces/linoyts/Qwen-Image-Edit-2511-Fast)
-  → [PuLID-FLUX](https://huggingface.co/spaces/yanze/PuLID-FLUX)
-  → [PuLID](https://huggingface.co/spaces/yanze/PuLID) /
-  [PhotoMaker V2](https://huggingface.co/spaces/TencentARC/PhotoMaker-V2)
-  as last-resort batch fill. No account, key or payment; the app calls
-  their anonymous Gradio queue API from your browser.
-- The FireRed/Qwen **edit steps work from the whole photo** and can
-  keep **both faces**, best-effort. Identity models (FLUX.2 klein,
-  DreamO, PuLID) preserve **one identity: the largest, clearest face**;
-  the partner is AI-generated. We never guarantee both faces exact —
-  no free model can promise that.
+  frame to ONE free engine: [Qwen-Image-Edit-2511-Fast](https://huggingface.co/spaces/linoyts/Qwen-Image-Edit-2511-Fast)
+  (whole-photo edit, both faces best-effort). One engine for the whole
+  set keeps faces consistent between frames — earlier mixed-engine
+  chains flipped gender/identity mid-set (live test 2026-12-29), so
+  there is no fallback chain and no silent substitution. No account,
+  key or payment; the app calls its anonymous Gradio queue API.
+- Qwen edits from the whole photo and can keep **both faces**,
+  best-effort. We never guarantee both faces exact — no free model
+  can promise that. Tell the app who is in the photo (Woman + Man /
+  Woman + Woman / Man + Man selector) so gender is instructed
+  exactly, never guessed.
 - Prompts keep both faces front-facing (never profile) with a
   photorealism block and anti-waxy negative, after the earlier SDXL
   engine was rejected for plastic-looking skin.
@@ -89,26 +83,24 @@ photographer's shot list (`lib/prompt.ts`, unit-tested):
   stiff posed grin or beauty-filter skin.
 - **Colour restraint** — true-to-life RAW grade. Oversaturation
   language ("deeply saturated", "glowing skin", "soft focus") is
-  stripped from catalogue copy before it reaches a model, and the
-  negative prompt names oversaturated/HDR/twin-clone failure modes.
-- **Partner differentiation** — the AI partner is described as a
-  clearly different person with a different hairstyle, so the model
-  stops cloning the main identity onto them.
-- **Per-provider variants** — FireRed/Qwen instruction-style edit
-  wording, FLUX.2/DreamO/PuLID-FLUX identity wording, compact keyword prompt for the
-  SDXL batch tail, generic-couple prompt for concept mode. The prompt
-  viewer shows the exact frame prompt.
-- The Spaces run on Hugging Face ZeroGPU: anonymous quota is about
+  stripped from catalogue copy before it reaches the model, and the
+  prompt's avoid list names oversaturated/HDR/twin-clone failures.
+- **Precise Qwen instructions** — direct command, explicit
+  keep-unchanged list (face geometry, gender, hairstyle, skin tone),
+  change-only scene items, exact Person 1 / Person 2 composition
+  from the couple selector. The prompt viewer shows the exact frame
+  prompt.
+- Qwen runs on Hugging Face ZeroGPU: anonymous quota is about
   **2 GPU-minutes/day per visitor**, resetting roughly 24 hours after
-  first use. If a service refuses mid-set, the app moves to the next
-  one for the remaining frames and keeps finished frames — partial
-  results are shown, never silently replaced with random faces.
+  first use. If it refuses mid-set, finished frames are kept and the
+  missing ones reported honestly for a later retry — never silently
+  replaced with random faces or another engine.
 
 ## Modes
 
 | Mode | Cost | Faces | Speed |
 | --- | --- | --- | --- |
-| **Face-matched** (default) | Free, no signup/key | Both faces best-effort on edit steps; main face otherwise | ~30s/frame, ~2 GPU-min/day quota |
+| **Face-matched** (default) | Free, no signup/key | Both faces best-effort (Qwen whole-photo edit) | ~30s/frame, ~2 GPU-min/day quota |
 | **Concept only** | Free, no signup/key | Generic AI people — **not matched** | ~1 image / 45s, small watermark, 432×768 |
 | **Instant preview** | Free | Placeholder cards | Instant |
 
@@ -119,7 +111,7 @@ Space only to generate your frames, after you tick the permission box.
 
 ## Features
 
-- **Face-matched generation** from one photo — exact main-face identity,
+- **Face-matched generation** from one photo — both faces best-effort,
   free, in the browser
 - 24 curated scenes (including an Indian regional pack: Haldi, Mehndi,
   Sangeet, temple and palace editorial) and 21 outfit directions
@@ -161,12 +153,10 @@ npm run preview    # preview the production build
 2. You select a scene and outfit from `constants.ts`.
 3. `lib/prompt.ts` builds the prompt: shared instructions lock scene,
    outfit and lighting; poses vary across the set.
-4. Face mode: `services/identityService.ts` sends the photo to
-   FireRed Image Edit first (base64 inline, portrait-normalised) and
-   generates one frame per call (varied seed/pose). On a quota refusal
-   it hands the remaining frames to FLUX.2 [klein], DreamO, Qwen Image
-   Edit, PuLID-FLUX, then the PuLID-SDXL/PhotoMaker batch fill, keeping
-   partial results and reporting honestly.
+4. Face mode: `services/identityService.ts` uploads the photo to
+   Qwen-Image-Edit-2511-Fast and generates one frame per call
+   (varied seed/pose). On a quota refusal it stops, keeps partial
+   results and reports honestly — no other engine is substituted.
 5. Concept mode: `services/freeImageService.ts` queues Pollinations
    requests one at a time, respecting the ~45s anonymous limit with
    visible countdowns and automatic retries.
@@ -187,21 +177,18 @@ lib/contactSheet.ts        contact-sheet layout + canvas composition
 lib/filenames.ts           download filename sanitisation (pure, tested)
 lib/favourites.ts          favourite combos + storage parsing (pure, tested)
 lib/brief.ts               concept-brief Markdown builder (pure, tested)
-services/identityService.ts  FireRed/FLUX.2/DreamO/Qwen/PuLID Gradio client + chain
+services/identityService.ts  Qwen Image Edit Gradio client (single engine)
 services/freeImageService.ts Pollinations concept generator client
 tests/                     Vitest unit tests for everything in lib/
 ```
 
 ## Privacy
 
-- **Face-matched mode:** your photo is uploaded to a free Hugging Face
-  Space (FireRed-Image-Edit-1.0-Fast by prithivMLmods, FLUX.2 [klein] 9B
-  by Black Forest Labs, DreamO by ByteDance, Qwen-Image-Edit-2511-Fast by
-  linoyts, PuLID-FLUX / PuLID by yanze, or PhotoMaker V2 by TencentARC — fallback
-  may use more than one) only to generate your frames, after you tick
-  the permission box naming them. This app stores nothing; the Spaces
-  process the image on Hugging Face infrastructure. Only upload photos
-  of people who consented.
+- **Face-matched mode:** your photo is uploaded to one free Hugging
+  Face Space (Qwen-Image-Edit-2511-Fast by linoyts) only to generate
+  your frames, after you tick the permission box naming it. This app
+  stores nothing; the Space processes the image on Hugging Face
+  infrastructure. Only upload photos of people who consented.
 - **Concept / preview modes:** your photo never leaves your browser.
   Concept prompts (scene/outfit/pose text, no photo) go to Pollinations.
 - Favourites are stored in your browser's localStorage only.
@@ -209,10 +196,11 @@ tests/                     Vitest unit tests for everything in lib/
 
 ## Project status
 
-Early-stage and actively maintained. v0.9.3 puts FireRed Image Edit
-(both faces best-effort) and FLUX.2 [klein] (realism) ahead of the
-DreamO/Qwen/PuLID chain — still 100% free, no keys/payment. Live A/B
-of the new engines on a fresh visitor quota is the next check. See
+Early-stage and actively maintained. v0.9.6 simplifies face-matched
+mode to ONE engine — Qwen-Image-Edit-2511-Fast — after live tests
+showed mixed-engine chains making faces inconsistent between frames.
+Still 100% free, no keys/payment. Next check: live Qwen-only test,
+faces judged before any public post. See
 `CHANGELOG.md` and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Contributing

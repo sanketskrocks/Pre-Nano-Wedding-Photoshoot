@@ -6,10 +6,11 @@ and what is only an idea.
 
 ## Now (shipped)
 
-- [x] **Free face-matched generation**: main face matched from one photo
-      via DreamO (ByteDance FLUX) per frame, Qwen-Image-Edit both-faces
-      step, PuLID-FLUX, then PuLID-SDXL/PhotoMaker batch fill — no
-      signup, key or payment; partial results kept on quota refusal
+- [x] **Free face-matched generation**: both faces best-effort from one
+      photo via Qwen-Image-Edit-2511-Fast, one frame per call — one
+      engine per set for consistent faces (v0.9.6, after mixed-engine
+      chains flipped identity mid-set); no signup, key or payment;
+      partial results kept on quota refusal
 - [x] **Concept-only mode**: free Pollinations text-to-image, clearly
       labelled "faces not matched", sequential queue + countdown retries
 - [x] **Instant preview**: labelled placeholder cards, deep-link `?demo=1`

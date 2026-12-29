@@ -6,8 +6,8 @@ export type { CoupleType };
  * Prompt construction for one photoshoot set (unit-tested) — v0.7.0
  * photographer-grade prompt system.
  *
- * Why the rewrite: the v0.6.0 DreamO output was photographic but still
- * FLUX-smooth (airbrushed skin), oversaturated yellow, stiff posed
+ * Why the rewrite: early free-engine output was photographic but still
+ * smooth (airbrushed skin), oversaturated yellow, stiff posed
  * smiles, four near-identical framings, and captions whose action
  * (petal shower, turmeric dabbing) never actually happened in frame.
  * The catalogue copy also pushed the wrong way ("deeply saturated",
@@ -30,15 +30,12 @@ export type { CoupleType };
  * 6. Lighting direction derived from the scene (time, source, quality)
  *    instead of a generic "cinematic lighting" wish.
  *
- * Per-provider tuning lives in lib/identity.ts (buildProviderPrompt):
- * instruction editors (FireRed/Qwen) get a short command with an
- * explicit keep-unchanged list, FLUX.2 klein distilled gets <=130
- * words of prose (it drops clauses past ~100), DreamO/PuLID-FLUX get
- * descriptive identity prompts, SDXL/PhotoMaker batch get a compact
- * keyword prompt, Pollinations concept gets the 'concept' variant
- * (generic couple, no identity claim). All variants are built from
- * the same structured FrameBrief below so scene/action/wardrobe can
- * never drift between engines. The prompt viewer shows this frame
+ * The precise Qwen instruction prompt lives in lib/identity.ts
+ * (buildProviderPrompt): direct command, explicit keep-unchanged
+ * list, change-only scene items, exact couple composition.
+ * Pollinations concept gets the 'concept' variant (generic couple,
+ * no identity claim). All variants are built from the same
+ * structured FrameBrief below. The prompt viewer shows this frame
  * prompt (the full brief in prose).
  */
 
@@ -124,7 +121,7 @@ export function restrainCatalogueCopy(text: string): string {
 
 /**
  * Explicit couple composition (v0.9.5). Live 2026-12-29: conditional
- * wording ("if the woman… if the man…") let FireRed/DreamO render two
+ * wording ("if the woman… if the man…") let mixed engines render two
  * women in 2 of 4 frames. The user now states who is in the photo and
  * every prompt names Person 1 / Person 2 exactly, with a never-render
  * clause for the wrong presentation.
@@ -487,7 +484,7 @@ function trimWords(text: string, max: number): string {
  * prompt is built from (lib/identity.ts). Fields are pre-trimmed and
  * catalogue-restrained so per-provider builders can spend their word
  * budget on identity instructions, not mood copy. Editors
- * (FireRed/Qwen) and distilled FLUX.2 klein follow short, precise
+ * Qwen-Image-Edit follows short, precise
  * instructions far better than a 300-word paragraph.
  */
 export interface FrameBrief {
@@ -578,42 +575,4 @@ export function buildSetInstructions(scene: Scene, outfit: Outfit): string {
       '50mm medium action shot, 35mm wide environmental shot, 70mm intimate ' +
       'off-centre shot. Faces front-facing, never in profile.',
   ].join('\n');
-}
-
-/**
- * Compact keyword prompt for the last-resort SDXL batch providers
- * (PuLID-SDXL / PhotoMaker): CLIP-style encoders read short dense
- * phrases, not paragraphs, so this trades prose for signal density
- * while keeping identity, partner differentiation and realism terms.
- */
-export function buildIdentitySetPrompt(scene: Scene, outfit: Outfit, poses: PosePick[], couple: CoupleType = 'woman-man'): string {
-  const poseTitles = poses
-    .map((pose) => pose.title.toLowerCase().split(/\s+/).slice(0, 8).join(' '))
-    .join(', ');
-  const sceneLine = restrainCatalogueCopy(scene.scene).split('.')[0].split(/\s+/).slice(0, 22).join(' ');
-  const outfitLine = restrainCatalogueCopy(outfit.description)
-    .replace(/^[^:]+:\s*/, '')
-    .split('.')[0]
-    .split(/\s+/)
-    .slice(0, 22)
-    .join(' ');
-  return (
-    `photorealistic pre-wedding photograph, ${coupleInstructionShort(couple)} exact face identity, gender and ` +
-    'hairstyle of the main person unchanged, no bob, no fringe transfer, ' +
-    'partner a clearly different person, different hairstyle, faces ' +
-    `front-facing, candid laughter, ${sceneLine.toLowerCase()}, ` +
-    `${outfitLine.toLowerCase()}, ` +
-    `varied poses: ${poseTitles}, natural skin texture with visible pores, ` +
-    'unretouched matte skin, no airbrushing, true-to-life colour, 85mm lens, sharp focus'
-  );
-}
-
-/**
- * PhotoMaker needs the class word + trigger "img" for identity
- * conditioning. We cannot know the main person's gender from the photo,
- * so use the neutral class word "person img".
- */
-export function buildPhotoMakerPrompt(prompt: string, couple: CoupleType = 'woman-man'): string {
-  const cls = couple === 'man-man' ? 'a man img' : 'a woman img';
-  return `${cls}, ${coupleInstructionShort(couple)} ${prompt}`;
 }

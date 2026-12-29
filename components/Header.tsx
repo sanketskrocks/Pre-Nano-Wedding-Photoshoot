@@ -20,7 +20,7 @@ export const Header: React.FC = () => (
     <div className="topbar-spacer" />
     <span className="pill hide-mobile">
       <span className="dot" aria-hidden="true" />
-      FireRed · FLUX.2 · face-matched
+      Qwen Image Edit · face-matched
     </span>
     <span className="pill accent">100% free · no signup</span>
   </header>

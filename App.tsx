@@ -9,7 +9,7 @@ import { CoupleType, GeneratedImage, GenerationMode, Message, SceneKey, OutfitKe
 import { generateFaceMatchedImages } from './services/identityService';
 import { generateConceptImage } from './services/freeImageService';
 import { sceneOptions, outfitOptions } from './constants';
-import { buildFrameBrief, buildFramePrompt, buildIdentitySetPrompt, frameCaption, pickPoses } from './lib/prompt';
+import { buildFrameBrief, buildFramePrompt, frameCaption, pickPoses } from './lib/prompt';
 import { createPreviewImages } from './lib/demo';
 import { frameSeeds, runSequentialQueue } from './lib/pollinations';
 import { composeContactSheet } from './lib/contactSheet';
@@ -159,7 +159,7 @@ const App: React.FC = () => {
     abortRef.current?.abort(new Error('Cancelled by user'));
   }, []);
 
-  /** Face-matched set: per-frame FireRed-first chain with partial results. */
+  /** Face-matched set: Qwen Image Edit only, partial results kept. */
   const generateFaceSet = useCallback(
     async (sceneKey: SceneKey, outfitKey: OutfitKey, signal: AbortSignal) => {
       if (!photo) throw new Error('Upload a clear photo first — the largest face will be matched.');
@@ -172,7 +172,6 @@ const App: React.FC = () => {
       const frameBriefs = poses.map((pose, i) =>
         buildFrameBrief(scene, outfit, pose.description, i, couple),
       );
-      const setPrompt = buildIdentitySetPrompt(scene, outfit, poses, couple);
       const seed = Math.floor(Math.random() * 1_000_000_000);
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
         id: i + 1,
@@ -195,7 +194,6 @@ const App: React.FC = () => {
           framePrompts,
           frameBriefs,
           couple,
-          setPrompt,
           seed,
           onProgress: ({ message: progressMessage, frameIndex, percent }) => {
             setProgress(progressMessage);
@@ -236,7 +234,7 @@ const App: React.FC = () => {
         } else {
           showMessage(
             `Face-matched set ready via ${providerLabels.join(' + ')} — ` +
-              'edit steps keep both faces best-effort; check the likeness before sharing.',
+              'Qwen edits from your whole photo, both faces best-effort; check the likeness before sharing.',
             'success',
           );
         }
@@ -397,7 +395,6 @@ const App: React.FC = () => {
             framePrompts: [frame.prompt],
             frameBriefs: regenScene && regenOutfit ? [buildFrameBrief(regenScene, regenOutfit, regenScene.poseFocus[(id - 1) % regenScene.poseFocus.length], id - 1, regenCouple)] : undefined,
             couple: regenCouple,
-            setPrompt: frame.prompt,
             seed,
             onProgress: ({ message: progressMessage, percent }) => {
               setProgress(progressMessage);

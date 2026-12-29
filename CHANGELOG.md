@@ -3,6 +3,22 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.6] - 2026-12-29
+
+### Changed
+
+- **One engine: Qwen-Image-Edit-2511-Fast alone** for face-matched
+  mode (maintainer decision after live tests: mixed-engine chains —
+  FireRed, FLUX.2 klein, DreamO, PuLID — made faces/gender
+  inconsistent between frames of one set). Removed the other
+  engines, their prompt/payload builders and the batch tail
+  cleanly; couple selector and precise Qwen instructions kept.
+  If Qwen's free quota refuses mid-set, finished frames are kept
+  and the missing ones reported honestly for a later retry — no
+  other engine or random faces are substituted. Consent/privacy
+  copy now names the single Space. Live Qwen-only face test still
+  pending before any public post.
+
 ## [0.9.5] - 2026-12-29
 
 ### Fixed

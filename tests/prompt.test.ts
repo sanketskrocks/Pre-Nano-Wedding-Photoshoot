@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   FRAME_PLANS,
   buildFramePrompt,
-  buildIdentitySetPrompt,
-  buildPhotoMakerPrompt,
   buildSetInstructions,
   cleanPoseForPrompt,
   frameCaption,
@@ -177,25 +175,6 @@ describe('prompt building', () => {
 });
 
 describe('identity prompts', () => {
-  it('compact SDXL set prompt keeps identity, partner split and realism terms', () => {
-    const poses = pickPoses(scene, 4, seededRandom([0, 0.5, 0.99, 0.25]));
-    const prompt = buildIdentitySetPrompt(scene, outfit, poses);
-    expect(prompt).toContain('exact face identity, gender and');
-    expect(prompt).toContain('partner a clearly different person, different hairstyle');
-    expect(prompt).toContain('visible pores');
-    expect(prompt).toContain('true-to-life colour');
-    for (const pose of poses) {
-      expect(prompt).toContain(pose.title.toLowerCase().split(/\s+/).slice(0, 6).join(' '));
-    }
-    // Keyword-dense and short enough for CLIP-style encoders.
-    expect(prompt.split(/\s+/).length).toBeLessThan(140);
-  });
-
-  it('adds the PhotoMaker trigger word', () => {
-    expect(buildPhotoMakerPrompt('at a Haldi ceremony')).toContain('a woman img, Person 1 is a woman');
-    expect(buildPhotoMakerPrompt('at a Haldi ceremony', 'man-man')).toContain('a man img, Exactly two distinct men');
-  });
-
   it('strips markdown emphasis from catalogue copy', () => {
     expect(stripMarkdown('**bold**  and   spaced')).toBe('bold and spaced');
   });

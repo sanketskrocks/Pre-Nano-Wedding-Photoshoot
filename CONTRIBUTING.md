@@ -17,8 +17,8 @@ npm run dev
 ```
 
 No keys or environment setup: generation uses free public services
-(DreamO / Qwen-Image-Edit / PuLID Hugging Face Spaces for face
-matching, Pollinations for concept-only frames).
+(Qwen-Image-Edit-2511-Fast Hugging Face Space for face matching,
+Pollinations for concept-only frames).
 
 ## Pull requests
 
