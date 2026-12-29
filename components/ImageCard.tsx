@@ -24,7 +24,10 @@ export const ImageCard: React.FC<ImageCardProps> = ({ image, onRegenerate, onPre
             <div className="shimmer" aria-hidden="true" />
             <div className="gen-state">
               <span className="gen-ring" aria-hidden="true" />
-              <span className="gen-bar" aria-hidden="true"><i /></span>
+              <span className="gen-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={image.progress ?? 5} aria-label={`Frame ${indexLabel} progress`}>
+                <i style={{ width: `${Math.min(100, Math.max(4, image.progress ?? 5))}%` }} />
+              </span>
+              <span className="gen-pct">{image.progress ?? 5}%</span>
               <p className="gen-text" aria-live="polite" style={{ margin: 0 }}>
                 {image.statusText ?? 'Generating…'}
               </p>

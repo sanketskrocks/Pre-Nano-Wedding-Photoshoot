@@ -5,7 +5,8 @@ import { OutfitSelector } from './OutfitSelector';
 import { Spinner } from './Spinner';
 import { FavouritesPanel } from './FavouritesPanel';
 import { FavouriteCombo } from '../lib/favourites';
-import { GenerationMode, SceneKey, OutfitKey, Message } from '../types';
+import { CoupleType, GenerationMode, SceneKey, OutfitKey, Message } from '../types';
+import { COUPLE_OPTIONS, coupleLabel } from '../lib/prompt';
 import { sceneOptions, outfitOptions } from '../constants';
 import { sceneTitle } from '../lib/sceneArt';
 import { Icon } from './Icon';
@@ -24,6 +25,8 @@ interface InputPanelProps {
   showMessage: (text: string, type: Message['type']) => void;
   mode: GenerationMode;
   onModeChange: (mode: GenerationMode) => void;
+  couple: CoupleType;
+  onCoupleChange: (couple: CoupleType) => void;
   consent: boolean;
   onConsentChange: (consent: boolean) => void;
   favourites: FavouriteCombo[];
@@ -55,7 +58,7 @@ const MODES: Array<{ id: GenerationMode; label: string; hint: string }> = [
 export const InputPanel: React.FC<InputPanelProps> = ({
   onPhotoChange, hasPhoto, selectedScene, onSceneChange, selectedOutfit, onOutfitChange,
   onGenerate, onCancel, isGenerating, progress, showMessage, mode, onModeChange,
-  consent, onConsentChange, favourites, currentIsFavourite, onSaveFavourite,
+  couple, onCoupleChange, consent, onConsentChange, favourites, currentIsFavourite, onSaveFavourite,
   onApplyFavourite, onRemoveFavourite,
 }) => {
   const sceneOutfitReady = selectedScene !== '' && selectedOutfit !== '';
@@ -91,6 +94,27 @@ export const InputPanel: React.FC<InputPanelProps> = ({
           Reference photo{mode !== 'face' ? ' · optional' : ''}
         </p>
         <ImageUploader onPhotoChange={onPhotoChange} showMessage={showMessage} optional={mode !== 'face'} />
+      </section>
+
+
+      <section className="section" aria-label="Who is in the photo">
+        <p className="eyebrow" id="coupleLabel">
+          <Icon name="heart" size={13} /> Who is in the photo?
+        </p>
+        <div className="segmented couple-seg" role="radiogroup" aria-labelledby="coupleLabel">
+          {COUPLE_OPTIONS.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={couple === option.id}
+              onClick={() => onCoupleChange(option.id)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+        <p className="hint">Stated by you, sent to every model — so nobody's gender presentation is guessed or flipped.</p>
       </section>
 
       <section className="section" aria-label="Scene presets">
@@ -147,6 +171,7 @@ export const InputPanel: React.FC<InputPanelProps> = ({
             <span className="tag">{mode === 'face' ? 'Face-matched · 9:16 ×4' : mode === 'concept' ? 'Concept · 9:16 ×4' : 'Preview ×4'}</span>
             {selectedScene && <span className="tag">{sceneTitle(sceneOptions[selectedScene].description)}</span>}
             {selectedOutfit && <span className="tag">{outfitOptions[selectedOutfit].name}</span>}
+            <span className="tag">{coupleLabel(couple)}</span>
             <span>Free</span>
           </div>
           <button

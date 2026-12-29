@@ -5,7 +5,7 @@ import { OutputPanel, type HistoryItem } from './components/OutputPanel';
 import { MessageBox } from './components/MessageBox';
 import { ImagePreviewModal } from './components/ImagePreviewModal';
 import { PromptModal } from './components/PromptModal';
-import { GeneratedImage, GenerationMode, Message, SceneKey, OutfitKey } from './types';
+import { CoupleType, GeneratedImage, GenerationMode, Message, SceneKey, OutfitKey } from './types';
 import { generateFaceMatchedImages } from './services/identityService';
 import { generateConceptImage } from './services/freeImageService';
 import { sceneOptions, outfitOptions } from './constants';
@@ -43,11 +43,13 @@ interface SetSnapshot {
   sceneKey: SceneKey;
   outfitKey: OutfitKey;
   mode: GenerationMode;
+  couple: CoupleType;
 }
 
 const App: React.FC = () => {
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [consent, setConsent] = useState<boolean>(false);
+  const [couple, setCouple] = useState<CoupleType>('woman-man');
   const [selectedScene, setSelectedScene] = useState<SceneKey | ''>('haldiMorning');
   const [selectedOutfit, setSelectedOutfit] = useState<OutfitKey | ''>('haldiYellow');
   const [generatedImages, setGeneratedImages] = useState<GeneratedImage[]>([]);
@@ -126,9 +128,9 @@ const App: React.FC = () => {
     (sceneKey: SceneKey, outfitKey: OutfitKey) => {
       snapshotHistory(imagesRef.current);
       replaceImages(createPreviewImages(sceneOptions[sceneKey], outfitOptions[outfitKey], FRAME_COUNT));
-      setLastSet({ sceneKey, outfitKey, mode: 'preview' });
+      setLastSet({ sceneKey, outfitKey, mode: 'preview', couple });
     },
-    [replaceImages, snapshotHistory],
+    [replaceImages, snapshotHistory, couple],
   );
 
   useEffect(() => {
@@ -165,12 +167,12 @@ const App: React.FC = () => {
       const outfit = outfitOptions[outfitKey];
       const poses = pickPoses(scene, FRAME_COUNT);
       const framePrompts = poses.map((pose, i) =>
-        buildFramePrompt(scene, outfit, pose.description, i, 'identity'),
+        buildFramePrompt(scene, outfit, pose.description, i, 'identity', couple),
       );
       const frameBriefs = poses.map((pose, i) =>
-        buildFrameBrief(scene, outfit, pose.description, i),
+        buildFrameBrief(scene, outfit, pose.description, i, couple),
       );
-      const setPrompt = buildIdentitySetPrompt(scene, outfit, poses);
+      const setPrompt = buildIdentitySetPrompt(scene, outfit, poses, couple);
       const seed = Math.floor(Math.random() * 1_000_000_000);
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
         id: i + 1,
@@ -178,12 +180,13 @@ const App: React.FC = () => {
         title: `${i + 1}. ${frameCaption(pose.description, i)}`,
         prompt: framePrompts[i],
         status: 'loading',
-        statusText: 'Waiting for the free face-matching service…',
+        statusText: 'Queued — waiting for the free face-matching service…',
+        progress: 5,
         seed,
       }));
       snapshotHistory(imagesRef.current);
       replaceImages(initial);
-      setLastSet({ sceneKey, outfitKey, mode: 'face' });
+      setLastSet({ sceneKey, outfitKey, mode: 'face', couple });
       setProgress('Matching your face on the free GPU…');
 
       try {
@@ -191,14 +194,15 @@ const App: React.FC = () => {
           photo,
           framePrompts,
           frameBriefs,
+          couple,
           setPrompt,
           seed,
-          onProgress: ({ message: progressMessage, frameIndex }) => {
+          onProgress: ({ message: progressMessage, frameIndex, percent }) => {
             setProgress(progressMessage);
             setGeneratedImages((prev) =>
               prev.map((img, i) =>
                 img.status === 'loading' && (frameIndex === undefined || frameIndex === i)
-                  ? { ...img, statusText: progressMessage }
+                  ? { ...img, statusText: progressMessage, progress: percent ?? img.progress }
                   : img,
               ),
             );
@@ -208,6 +212,7 @@ const App: React.FC = () => {
               url: frame.url,
               status: 'success',
               statusText: undefined,
+              progress: 100,
               error: undefined,
             });
           },
@@ -215,7 +220,7 @@ const App: React.FC = () => {
         });
         const results = initial.map((img, i) =>
           frames[i]
-            ? { ...img, url: frames[i]!.url, status: 'success' as const, statusText: undefined }
+            ? { ...img, url: frames[i]!.url, status: 'success' as const, statusText: undefined, progress: 100 }
             : {
                 ...img,
                 status: 'error' as const,
@@ -244,7 +249,7 @@ const App: React.FC = () => {
         showMessage(errorMessage, 'error');
       }
     },
-    [photo, replaceImages, showMessage, updateImage, snapshotHistory],
+    [photo, couple, replaceImages, showMessage, updateImage, snapshotHistory],
   );
 
   /** Concept-only set: sequential Pollinations queue, faces NOT matched. */
@@ -258,14 +263,15 @@ const App: React.FC = () => {
         id: i + 1,
         url: null,
         title: `${i + 1}. ${frameCaption(pose.description, i)}`,
-        prompt: buildFramePrompt(scene, outfit, pose.description, i, 'concept'),
+        prompt: buildFramePrompt(scene, outfit, pose.description, i, 'concept', couple),
         status: 'loading',
-        statusText: 'Waiting in the free queue…',
+        statusText: 'Queued — waiting in the free queue…',
+        progress: 5,
         seed: seeds[i],
       }));
       snapshotHistory(imagesRef.current);
       replaceImages(initial);
-      setLastSet({ sceneKey, outfitKey, mode: 'concept' });
+      setLastSet({ sceneKey, outfitKey, mode: 'concept', couple });
 
       await runSequentialQueue(
         initial,
@@ -280,11 +286,11 @@ const App: React.FC = () => {
               (secondsLeft) => {
                 const text = `Free limit: next frame in ${secondsLeft}s (about 1 image every 45s)…`;
                 setProgress(`Frame ${index + 1} of ${FRAME_COUNT} — ${text}`);
-                updateImage(frame.id, { statusText: text });
+                updateImage(frame.id, { statusText: text, progress: 20 });
               },
               signal,
             );
-            updateImage(frame.id, { url, status: 'success', statusText: undefined, error: undefined });
+            updateImage(frame.id, { url, status: 'success', statusText: undefined, progress: 100, error: undefined });
             return url;
           } catch (error) {
             if (signal.aborted) throw error;
@@ -379,23 +385,28 @@ const App: React.FC = () => {
       abortRef.current = controller;
       setIsGenerating(true);
       const seed = Math.floor(Math.random() * 1_000_000_000);
-      updateImage(id, { status: 'loading', url: null, error: undefined, seed, statusText: 'Regenerating…' });
+      updateImage(id, { status: 'loading', url: null, error: undefined, seed, statusText: 'Queued — regenerating…', progress: 5 });
       try {
         if (setMode === 'face') {
           setProgress(`Regenerating frame ${id} face-matched…`);
+          const regenScene = lastSet ? sceneOptions[lastSet.sceneKey] : selectedScene ? sceneOptions[selectedScene] : null;
+          const regenOutfit = lastSet ? outfitOptions[lastSet.outfitKey] : selectedOutfit ? outfitOptions[selectedOutfit] : null;
+          const regenCouple = lastSet?.couple ?? couple;
           const { frames } = await generateFaceMatchedImages({
             photo: photo!,
             framePrompts: [frame.prompt],
+            frameBriefs: regenScene && regenOutfit ? [buildFrameBrief(regenScene, regenOutfit, regenScene.poseFocus[(id - 1) % regenScene.poseFocus.length], id - 1, regenCouple)] : undefined,
+            couple: regenCouple,
             setPrompt: frame.prompt,
             seed,
-            onProgress: ({ message: progressMessage }) => {
+            onProgress: ({ message: progressMessage, percent }) => {
               setProgress(progressMessage);
-              updateImage(id, { statusText: progressMessage });
+              updateImage(id, { statusText: progressMessage, progress: percent });
             },
             signal: controller.signal,
           });
           if (!frames[0]) throw new Error('This frame was not returned. Please retry.');
-          updateImage(id, { url: frames[0].url, status: 'success', statusText: undefined });
+          updateImage(id, { url: frames[0].url, status: 'success', statusText: undefined, progress: 100 });
         } else {
           setProgress(`Regenerating frame ${id} (concept only)…`);
           const { url } = await generateConceptImage(
@@ -404,7 +415,7 @@ const App: React.FC = () => {
             (secondsLeft) => updateImage(id, { statusText: `Free limit: retry in ${secondsLeft}s…` }),
             controller.signal,
           );
-          updateImage(id, { url, status: 'success', statusText: undefined });
+          updateImage(id, { url, status: 'success', statusText: undefined, progress: 100 });
         }
         showMessage(`Frame ${id} regenerated.`, 'success');
       } catch (error) {
@@ -421,7 +432,7 @@ const App: React.FC = () => {
         setProgress(null);
       }
     },
-    [lastSet, mode, selectedScene, selectedOutfit, photo, consent, updateImage, showMessage],
+    [lastSet, mode, selectedScene, selectedOutfit, photo, consent, couple, updateImage, showMessage],
   );
 
   const handleDownloadContactSheet = useCallback(async () => {
@@ -497,7 +508,7 @@ const App: React.FC = () => {
   const handleDownloadBrief = useCallback(() => {
     const set =
       lastSet ??
-      (selectedScene && selectedOutfit ? { sceneKey: selectedScene, outfitKey: selectedOutfit, mode } : null);
+      (selectedScene && selectedOutfit ? { sceneKey: selectedScene, outfitKey: selectedOutfit, mode, couple } : null);
     if (!set) {
       showMessage('Pick a scene and outfit first, then download the brief.', 'error');
       return;
@@ -545,6 +556,8 @@ const App: React.FC = () => {
             showMessage={showMessage}
             mode={mode}
             onModeChange={handleModeChange}
+            couple={couple}
+            onCoupleChange={setCouple}
             consent={consent}
             onConsentChange={setConsent}
             favourites={favourites}

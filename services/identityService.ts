@@ -8,7 +8,7 @@ import {
   runIdentityChain,
   type IdentityProvider,
 } from '../lib/identity';
-import type { FrameBrief } from '../lib/prompt';
+import type { CoupleType, FrameBrief } from '../lib/prompt';
 
 /**
  * Face-matched generation through free Hugging Face Spaces, in chain
@@ -33,6 +33,8 @@ export interface IdentityProgress {
   providerLabel: string;
   message: string;
   frameIndex?: number;
+  /** Staged progress for that frame: queued 15, generating 55, downloading 90. */
+  percent?: number;
 }
 
 export interface IdentityFrameOutcome {
@@ -242,13 +244,14 @@ export async function generateFaceMatchedImages(options: {
   framePrompts: string[];
   /** Structured per-frame briefs for model-shaped provider prompts. */
   frameBriefs?: FrameBrief[];
+  couple?: CoupleType;
   setPrompt: string;
   seed: number;
   onProgress: (progress: IdentityProgress) => void;
   onFrame?: (frameIndex: number, frame: IdentityFrameOutcome) => void;
   signal?: AbortSignal;
 }): Promise<IdentityResult> {
-  const { photo, framePrompts, frameBriefs, setPrompt, seed, onProgress, onFrame, signal } = options;
+  const { photo, framePrompts, frameBriefs, couple, setPrompt, seed, onProgress, onFrame, signal } = options;
   const frameCount = framePrompts.length;
   const uploadedPaths = new Map<string, Promise<string>>();
 
@@ -280,7 +283,7 @@ export async function generateFaceMatchedImages(options: {
     const uploadedPath = await uploadedPathFor(provider);
     const data = buildProviderData(
       provider,
-      promptFor(provider, basePrompt, frameIndex === undefined ? undefined : frameBriefs?.[frameIndex]),
+      promptFor(provider, basePrompt, frameIndex === undefined ? undefined : frameBriefs?.[frameIndex], couple),
       uploadedPath,
       callSeed,
       samples,
@@ -288,6 +291,7 @@ export async function generateFaceMatchedImages(options: {
     onProgress({
       providerLabel: provider.label,
       frameIndex,
+      percent: 15,
       message:
         frameIndex === undefined
           ? `Queued on ${provider.shortLabel} (free GPU, anonymous)…`
@@ -297,7 +301,7 @@ export async function generateFaceMatchedImages(options: {
     const output = await streamResult(
       provider,
       eventId,
-      (message) => onProgress({ providerLabel: provider.label, frameIndex, message }),
+      (message) => onProgress({ providerLabel: provider.label, frameIndex, percent: 55, message }),
       signal,
     );
     const remoteUrls = extractProviderImageUrls(provider, output, provider.baseUrl);
@@ -311,7 +315,7 @@ export async function generateFaceMatchedImages(options: {
       }
       throw new Error(`${provider.shortLabel} finished but returned no image.`);
     }
-    onProgress({ providerLabel: provider.label, frameIndex, message: 'Downloading your frame…' });
+    onProgress({ providerLabel: provider.label, frameIndex, percent: 90, message: 'Downloading your frame…' });
     return Promise.all(remoteUrls.slice(0, samples).map((url) => toDisplayUrl(url, signal)));
   };
 

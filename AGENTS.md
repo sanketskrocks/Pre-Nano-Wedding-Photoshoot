@@ -39,7 +39,11 @@ Always run typecheck, tests and build before proposing a change as done.
   catalogue-copy restraint) feeding a structured FrameBrief;
   per-provider precise prompts (FireRed/Qwen keep-unchanged +
   change-only, klein <=130-word prose, DreamO/PuLID descriptive)
-  + expanded negatives in `lib/identity.ts`, word budgets tested. Never reintroduce oversaturation /
+  + expanded negatives in `lib/identity.ts`, word budgets tested.
+  Couple composition is user-stated (Woman+Man default / Woman+Woman /
+  Man+Man selector) and injected as exact Person 1/Person 2
+  instructions into every provider prompt — never conditional wording
+  (live 2026-12-29 gender flip). Never reintroduce oversaturation /
   soft-focus / glowing-skin language into prompts or catalogue copy.
   DreamO's preprocessing face-crop gallery must never be shown as a frame.
 - The photo is uploaded only in face-matched mode, only after the

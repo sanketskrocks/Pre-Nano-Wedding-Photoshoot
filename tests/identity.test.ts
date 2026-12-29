@@ -217,9 +217,9 @@ describe('prompt engineering', () => {
     expect(buildProviderPrompt(provider('pulid-flux'), 'Base.')).toContain(
       'Strong identity preservation',
     );
-    expect(buildProviderPrompt(provider('pulid'), 'compact set')).toBe('compact set');
+    expect(buildProviderPrompt(provider('pulid'), 'compact set')).toContain('Person 1 is a woman, Person 2 is a man');
     expect(buildProviderPrompt(provider('photomaker'), 'compact set')).toBe(
-      'a person img, compact set',
+      'a woman img, Person 1 is a woman, Person 2 is a man; never render the man as a woman. compact set',
     );
   });
 
@@ -515,5 +515,31 @@ describe('precise per-provider prompts (v0.9.4)', () => {
         }
       }
     }
+  });
+});
+
+describe('explicit couple composition (v0.9.5 gender-flip fix)', () => {
+  const haldi = sceneOptions.haldiMorning;
+  const briefFor = (couple: 'woman-man' | 'woman-woman' | 'man-man') =>
+    buildFrameBrief(haldi, outfitOptions.haldiYellow, haldi.poseFocus[0], 0, couple);
+  it('every provider prompt names Person 1/2 exactly for woman+man', () => {
+    const b = briefFor('woman-man');
+    for (const id of ['firered','flux2-klein','dreamo','qwen2511','pulid-flux','pulid','photomaker'] as const) {
+      const prompt = buildProviderPrompt(provider(id), 'Base.', b);
+      expect(prompt).toMatch(/Person 1 is a woman/);
+      expect(prompt).toMatch(/Person 2 is a man/);
+      expect(prompt).toMatch(/never render (Person 2|the man) as a woman/i);
+    }
+  });
+  it('woman+woman and man+man never instruct the opposite', () => {
+    const ww = buildProviderPrompt(provider('firered'), 'Base.', briefFor('woman-woman'));
+    expect(ww).toContain('exactly two women');
+    expect(ww).not.toContain('Person 2 is a man');
+    const mm = buildProviderPrompt(provider('dreamo'), 'Base.', briefFor('man-man'));
+    expect(mm).toContain('exactly two men');
+    expect(mm).toContain('Never render either person as a woman');
+  });
+  it('legacy path without brief still injects couple', () => {
+    expect(buildProviderPrompt(provider('firered'), 'Base.', undefined, 'man-man')).toContain('exactly two men');
   });
 });

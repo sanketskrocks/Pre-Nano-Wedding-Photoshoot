@@ -1,4 +1,6 @@
-import type { Outfit, Scene } from '../types';
+import type { CoupleType, Outfit, Scene } from '../types';
+
+export type { CoupleType };
 
 /**
  * Prompt construction for one photoshoot set (unit-tested) — v0.7.0
@@ -119,15 +121,58 @@ export function restrainCatalogueCopy(text: string): string {
     .trim();
 }
 
+
+/**
+ * Explicit couple composition (v0.9.5). Live 2026-12-29: conditional
+ * wording ("if the woman… if the man…") let FireRed/DreamO render two
+ * women in 2 of 4 frames. The user now states who is in the photo and
+ * every prompt names Person 1 / Person 2 exactly, with a never-render
+ * clause for the wrong presentation.
+ */
+export const COUPLE_OPTIONS: Array<{ id: CoupleType; label: string }> = [
+  { id: 'woman-man', label: 'Woman + Man' },
+  { id: 'woman-woman', label: 'Woman + Woman' },
+  { id: 'man-man', label: 'Man + Man' },
+];
+
+export function coupleLabel(couple: CoupleType): string {
+  return COUPLE_OPTIONS.find((o) => o.id === couple)?.label ?? 'Woman + Man';
+}
+
+/** Exact per-person instruction injected into every provider prompt. */
+export function coupleInstruction(couple: CoupleType = 'woman-man'): string {
+  switch (couple) {
+    case 'woman-woman':
+      return 'Person 1 is a woman and Person 2 is a woman: exactly two women, ' +
+        'two distinct women with different faces and hairstyles. Never render ' +
+        'either person as a man, never masculinise either woman.';
+    case 'man-man':
+      return 'Person 1 is a man and Person 2 is a man: exactly two men, ' +
+        'two distinct men with different faces and hairstyles. Never render ' +
+        'either person as a woman, never feminise either man, no bob or fringe.';
+    default:
+      return 'Person 1 is a woman, Person 2 is a man — exactly one woman and ' +
+        'one man, each as in the reference. Never render Person 2 as a woman ' +
+        'or feminise him (no bob, ' +
+        'no fringe); never render Person 1 as a man.';
+  }
+}
+
+/** Short form for word-budgeted distilled prompts. */
+export function coupleInstructionShort(couple: CoupleType = 'woman-man'): string {
+  switch (couple) {
+    case 'woman-woman': return 'Exactly two distinct women; never render either as a man.';
+    case 'man-man': return 'Exactly two distinct men; never render either as a woman.';
+    default: return 'Person 1 is a woman, Person 2 is a man; never render the man as a woman.';
+  }
+}
+
 /** Identity lock: front-loaded, because FLUX weights early tokens. */
 export const IDENTITY_LOCK =
-  'The main person is the exact person from the reference photo: same face ' +
-  'geometry (eye shape and spacing, nose, lips, jawline, cheekbones), same ' +
-  'age, gender presentation, hairstyle, hair length, parting, hairline, skin ' +
-  'tone, build and distinctive marks, not beautified or slimmed. A man stays ' +
-  'clearly a man with his own hair — never feminised, never given a bob, ' +
-  'fringe, bangs unless in the reference; a woman stays clearly a woman, ' +
-  'never masculinised. No hair borrowed from the partner.';
+  'The main person is the exact person from the reference photo: same face geometry ' +
+  '(eyes, nose, lips, jawline, cheekbones), age, gender, hairstyle, hairline, ' +
+  'skin tone, build and marks, not beautified. A man stays clearly a man, never feminised; a woman stays clearly a woman, never masculinised. ' +
+  'never given a bob, fringe, bangs unless in the reference.';
 
 /**
  * The partner is AI-generated in identity mode; without an explicit
@@ -144,22 +189,17 @@ export const PARTNER_DIFFERENTIATION =
   'Two hairstyles, two people.';
 
 export const SKIN_AND_EXPRESSION =
-  'Real unretouched matte skin, never waxy or plastic: visible pores, fine ' +
-  'lines, uneven tone, small blemishes kept, faint sheen only, no ' +
-  'airbrushing, no beauty filter. Hair strands, natural teeth, catchlights. ' +
-  'Candid asymmetric smiles, eyes crinkling — never a stiff posed grin.';
+  'Real unretouched matte skin, never waxy or plastic: visible pores, fine lines, uneven tone, ' +
+  'small blemishes, no airbrushing, no beauty filter. Hair strands, natural ' +
+  'teeth. Candid asymmetric smiles — never a stiff posed grin.';
 
-export const COLOUR_RESTRAINT =
-  'True-to-life RAW colour, restrained saturation, no HDR glow.';
+export const COLOUR_RESTRAINT = 'True-to-life RAW colour, restrained saturation.';
 
-export const SAFE_HANDS =
-  'One simple hand action only, relaxed hands, no interlocked fingers.';
+export const SAFE_HANDS = 'One simple hand action only, relaxed hands, no interlocked fingers.';
 
-export const WARDROBE_REALISM =
-  'Real fabric weave, soft folds; small realistic jewellery.';
+export const WARDROBE_REALISM = 'Real fabric weave, soft folds.';
 
-export const FRONTAL_FACES =
-  'Both faces to camera, front or gentle three-quarter, never in profile, sharp.';
+export const FRONTAL_FACES = 'Faces to camera, front/three-quarter, never in profile.';
 
 export interface FramePlan {
   shot: string;
@@ -459,6 +499,7 @@ export interface FrameBrief {
   lighting: string;
   wardrobe: string;
   grade: string;
+  couple: CoupleType;
 }
 
 export function buildFrameBrief(
@@ -466,6 +507,7 @@ export function buildFrameBrief(
   outfit: Outfit,
   poseDescription: string,
   frameIndex = 0,
+  couple: CoupleType = 'woman-man',
 ): FrameBrief {
   const plan = framePlan(frameIndex);
   const staging = stageAction(poseDescription);
@@ -478,14 +520,15 @@ export function buildFrameBrief(
       : staging;
   return {
     shot: `${plan.shot}, ${plan.lens} at ${plan.aperture}, ${plan.composition}`,
-    action: trimWords(action, 34),
+    action: trimWords(action, 26),
     location: trimWords(restrainCatalogueCopy(scene.scene), 26),
     lighting: lightingFor(scene).replace(/\.$/, ''),
     wardrobe: trimWords(
       restrainCatalogueCopy(outfit.description).split('. ').slice(0, 2).join('. '),
       30,
     ),
-    grade: trimWords(restrainCatalogueCopy(scene.styleLock), 12),
+    grade: trimWords(restrainCatalogueCopy(scene.styleLock), 8),
+    couple,
   };
 }
 
@@ -501,13 +544,14 @@ export function buildFramePrompt(
   poseDescription: string,
   frameIndex = 0,
   variant: PromptVariant = 'identity',
+  couple: CoupleType = 'woman-man',
 ): string {
-  const brief = buildFrameBrief(scene, outfit, poseDescription, frameIndex);
+  const brief = buildFrameBrief(scene, outfit, poseDescription, frameIndex, couple);
   const subject =
     variant === 'identity'
-      ? `Real vertical 9:16 pre-wedding photograph of a couple. ${IDENTITY_LOCK} ${PARTNER_DIFFERENTIATION}`
+      ? `Real vertical 9:16 pre-wedding photograph of a couple. ${coupleInstruction(couple)} ${IDENTITY_LOCK} ${PARTNER_DIFFERENTIATION}`
       : 'A real vertical 9:16 pre-wedding photograph of a young couple, two ' +
-        `clearly different people. ${PARTNER_DIFFERENTIATION}`;
+        `clearly different people. ${coupleInstruction(couple)} ${PARTNER_DIFFERENTIATION}`;
   return [
     `${subject} ${FRONTAL_FACES}`,
     `Shot: ${brief.shot}.`,
@@ -542,19 +586,19 @@ export function buildSetInstructions(scene: Scene, outfit: Outfit): string {
  * phrases, not paragraphs, so this trades prose for signal density
  * while keeping identity, partner differentiation and realism terms.
  */
-export function buildIdentitySetPrompt(scene: Scene, outfit: Outfit, poses: PosePick[]): string {
+export function buildIdentitySetPrompt(scene: Scene, outfit: Outfit, poses: PosePick[], couple: CoupleType = 'woman-man'): string {
   const poseTitles = poses
-    .map((pose) => pose.title.toLowerCase().split(/\s+/).slice(0, 14).join(' '))
+    .map((pose) => pose.title.toLowerCase().split(/\s+/).slice(0, 8).join(' '))
     .join(', ');
-  const sceneLine = restrainCatalogueCopy(scene.scene).split('.')[0].split(/\s+/).slice(0, 32).join(' ');
+  const sceneLine = restrainCatalogueCopy(scene.scene).split('.')[0].split(/\s+/).slice(0, 22).join(' ');
   const outfitLine = restrainCatalogueCopy(outfit.description)
     .replace(/^[^:]+:\s*/, '')
     .split('.')[0]
     .split(/\s+/)
-    .slice(0, 32)
+    .slice(0, 22)
     .join(' ');
   return (
-    'photorealistic pre-wedding photograph, exact face identity, gender and ' +
+    `photorealistic pre-wedding photograph, ${coupleInstructionShort(couple)} exact face identity, gender and ` +
     'hairstyle of the main person unchanged, no bob, no fringe transfer, ' +
     'partner a clearly different person, different hairstyle, faces ' +
     `front-facing, candid laughter, ${sceneLine.toLowerCase()}, ` +
@@ -569,6 +613,7 @@ export function buildIdentitySetPrompt(scene: Scene, outfit: Outfit, poses: Pose
  * conditioning. We cannot know the main person's gender from the photo,
  * so use the neutral class word "person img".
  */
-export function buildPhotoMakerPrompt(prompt: string): string {
-  return `a person img, ${prompt}`;
+export function buildPhotoMakerPrompt(prompt: string, couple: CoupleType = 'woman-man'): string {
+  const cls = couple === 'man-man' ? 'a man img' : 'a woman img';
+  return `${cls}, ${coupleInstructionShort(couple)} ${prompt}`;
 }

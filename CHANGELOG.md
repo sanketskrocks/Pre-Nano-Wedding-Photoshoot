@@ -3,6 +3,25 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.5] - 2026-12-29
+
+### Fixed
+
+- **Explicit couple selector** (live test 2026-12-29: 2 of 4 frames
+  rendered two women). "Who is in the photo?" — Woman + Man (default),
+  Woman + Woman, Man + Man — is stated by the user before Generate and
+  injected into every provider prompt as exact Person 1 / Person 2
+  instructions with a never-render clause (e.g. "Person 2 is a man…
+  Never render Person 2 as a woman"), replacing conditional wording.
+  Applies to face-matched, concept, batch tail, PhotoMaker class word
+  and single-frame regenerate; word budgets re-trimmed and tested.
+- **Per-frame progress**: each frame card shows its own stage
+  (queued/generating/downloading) with a determinate bar and percent;
+  progress updates no longer paint every loading frame.
+- **Mobile UI**: sticky header no longer covers the canvas heading on
+  scroll (scroll margin), Download/Regenerate buttons no longer
+  overflow/truncate at the card edge.
+
 ## [0.9.4] - 2026-12-27
 
 ### Changed

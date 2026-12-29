@@ -192,7 +192,8 @@ describe('identity prompts', () => {
   });
 
   it('adds the PhotoMaker trigger word', () => {
-    expect(buildPhotoMakerPrompt('at a Haldi ceremony')).toBe('a person img, at a Haldi ceremony');
+    expect(buildPhotoMakerPrompt('at a Haldi ceremony')).toContain('a woman img, Person 1 is a woman');
+    expect(buildPhotoMakerPrompt('at a Haldi ceremony', 'man-man')).toContain('a man img, Exactly two distinct men');
   });
 
   it('strips markdown emphasis from catalogue copy', () => {
