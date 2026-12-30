@@ -3,6 +3,24 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.7] - 2026-12-30
+
+### Changed
+
+- **One engine: FireRed-Image-Edit-1.0-Fast alone** for face-matched
+  mode, replacing Qwen-Image-Edit-2511-Fast. Why: Qwen-only live
+  tests returned 0 frames on anonymous ZeroGPU quota on both
+  2026-12-29 and 2026-12-30 — a solution, not another problem.
+  FireRed's GPU duration request is only ~10s/frame (verified
+  2026-12-27), so a 4-frame set fits the ~2 GPU-min/day anonymous
+  allowance. Photo sent inline as base64, portrait-normalised to
+  768x1152 (output aspect follows input); safety-blocked status
+  handled honestly. Couple selector (Woman + Man default) and exact
+  Person 1 / Person 2 instructions kept — the 2026-12-29 gender flip
+  predated the selector, so the next live retest must prove the
+  selector fixes it before any public post. No engine mixing, no
+  silent substitution; partials kept on quota refusal.
+
 ## [0.9.6] - 2026-12-29
 
 ### Changed

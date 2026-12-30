@@ -159,7 +159,7 @@ const App: React.FC = () => {
     abortRef.current?.abort(new Error('Cancelled by user'));
   }, []);
 
-  /** Face-matched set: Qwen Image Edit only, partial results kept. */
+  /** Face-matched set: FireRed Image Edit only, partial results kept. */
   const generateFaceSet = useCallback(
     async (sceneKey: SceneKey, outfitKey: OutfitKey, signal: AbortSignal) => {
       if (!photo) throw new Error('Upload a clear photo first — the largest face will be matched.');
@@ -234,7 +234,7 @@ const App: React.FC = () => {
         } else {
           showMessage(
             `Face-matched set ready via ${providerLabels.join(' + ')} — ` +
-              'Qwen edits from your whole photo, both faces best-effort; check the likeness before sharing.',
+              'FireRed edits from your whole photo, both faces best-effort; check the likeness before sharing.',
             'success',
           );
         }

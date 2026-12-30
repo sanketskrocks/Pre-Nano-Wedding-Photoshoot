@@ -23,13 +23,13 @@ real frames edited from your photo, both faces best-effort, and exports the same
 ## How face matching works (honestly)
 
 - **Face-matched mode (default)** sends your photo + one prompt per
-  frame to ONE free engine: [Qwen-Image-Edit-2511-Fast](https://huggingface.co/spaces/linoyts/Qwen-Image-Edit-2511-Fast)
+  frame to ONE free engine: [FireRed-Image-Edit-1.0-Fast](https://huggingface.co/spaces/prithivMLmods/FireRed-Image-Edit-1.0-Fast)
   (whole-photo edit, both faces best-effort). One engine for the whole
   set keeps faces consistent between frames — earlier mixed-engine
   chains flipped gender/identity mid-set (live test 2026-12-29), so
   there is no fallback chain and no silent substitution. No account,
   key or payment; the app calls its anonymous Gradio queue API.
-- Qwen edits from the whole photo and can keep **both faces**,
+- FireRed edits from the whole photo and can keep **both faces**,
   best-effort. We never guarantee both faces exact — no free model
   can promise that. Tell the app who is in the photo (Woman + Man /
   Woman + Woman / Man + Man selector) so gender is instructed
@@ -85,12 +85,12 @@ photographer's shot list (`lib/prompt.ts`, unit-tested):
   language ("deeply saturated", "glowing skin", "soft focus") is
   stripped from catalogue copy before it reaches the model, and the
   prompt's avoid list names oversaturated/HDR/twin-clone failures.
-- **Precise Qwen instructions** — direct command, explicit
+- **Precise FireRed instructions** — direct command, explicit
   keep-unchanged list (face geometry, gender, hairstyle, skin tone),
   change-only scene items, exact Person 1 / Person 2 composition
   from the couple selector. The prompt viewer shows the exact frame
   prompt.
-- Qwen runs on Hugging Face ZeroGPU: anonymous quota is about
+- FireRed runs on Hugging Face ZeroGPU: anonymous quota is about
   **2 GPU-minutes/day per visitor**, resetting roughly 24 hours after
   first use. If it refuses mid-set, finished frames are kept and the
   missing ones reported honestly for a later retry — never silently
@@ -100,7 +100,7 @@ photographer's shot list (`lib/prompt.ts`, unit-tested):
 
 | Mode | Cost | Faces | Speed |
 | --- | --- | --- | --- |
-| **Face-matched** (default) | Free, no signup/key | Both faces best-effort (Qwen whole-photo edit) | ~30s/frame, ~2 GPU-min/day quota |
+| **Face-matched** (default) | Free, no signup/key | Both faces best-effort (FireRed whole-photo edit) | ~10s GPU/frame, fits ~2 GPU-min/day quota |
 | **Concept only** | Free, no signup/key | Generic AI people — **not matched** | ~1 image / 45s, small watermark, 432×768 |
 | **Instant preview** | Free | Placeholder cards | Instant |
 
@@ -153,8 +153,8 @@ npm run preview    # preview the production build
 2. You select a scene and outfit from `constants.ts`.
 3. `lib/prompt.ts` builds the prompt: shared instructions lock scene,
    outfit and lighting; poses vary across the set.
-4. Face mode: `services/identityService.ts` uploads the photo to
-   Qwen-Image-Edit-2511-Fast and generates one frame per call
+4. Face mode: `services/identityService.ts` sends the photo (inline base64) to
+   FireRed-Image-Edit-1.0-Fast and generates one frame per call
    (varied seed/pose). On a quota refusal it stops, keeps partial
    results and reports honestly — no other engine is substituted.
 5. Concept mode: `services/freeImageService.ts` queues Pollinations
@@ -177,15 +177,15 @@ lib/contactSheet.ts        contact-sheet layout + canvas composition
 lib/filenames.ts           download filename sanitisation (pure, tested)
 lib/favourites.ts          favourite combos + storage parsing (pure, tested)
 lib/brief.ts               concept-brief Markdown builder (pure, tested)
-services/identityService.ts  Qwen Image Edit Gradio client (single engine)
+services/identityService.ts  FireRed Image Edit Gradio client (single engine)
 services/freeImageService.ts Pollinations concept generator client
 tests/                     Vitest unit tests for everything in lib/
 ```
 
 ## Privacy
 
-- **Face-matched mode:** your photo is uploaded to one free Hugging
-  Face Space (Qwen-Image-Edit-2511-Fast by linoyts) only to generate
+- **Face-matched mode:** your photo is sent to one free Hugging
+  Face Space (FireRed-Image-Edit-1.0-Fast by prithivMLmods) only to generate
   your frames, after you tick the permission box naming it. This app
   stores nothing; the Space processes the image on Hugging Face
   infrastructure. Only upload photos of people who consented.
@@ -196,11 +196,12 @@ tests/                     Vitest unit tests for everything in lib/
 
 ## Project status
 
-Early-stage and actively maintained. v0.9.6 simplifies face-matched
-mode to ONE engine — Qwen-Image-Edit-2511-Fast — after live tests
-showed mixed-engine chains making faces inconsistent between frames.
-Still 100% free, no keys/payment. Next check: live Qwen-only test,
-faces judged before any public post. See
+Early-stage and actively maintained. v0.9.7 uses ONE engine —
+FireRed-Image-Edit-1.0-Fast alone (~10s GPU/frame, fits anonymous
+quota; Qwen-only returned 0 frames on quota 2026-12-29/30). Couple
+selector states Person 1/Person 2 exactly; the 2026-12-29 gender
+flip predated it, so a live retest must prove the selector fixes it
+before any public post. See
 `CHANGELOG.md` and [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
 ## Contributing

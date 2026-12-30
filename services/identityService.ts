@@ -2,6 +2,7 @@ import {
   IDENTITY_PROVIDERS,
   IdentityGenerationError,
   buildProviderData,
+  isBlockedOutput,
   buildProviderPrompt,
   extractProviderImageUrls,
   parseSseBuffer,
@@ -11,8 +12,9 @@ import {
 import type { CoupleType, FrameBrief } from '../lib/prompt';
 
 /**
- * Face-matched generation through ONE free engine (v0.9.6):
- * Qwen-Image-Edit-2511-Fast (linoyts Space), anonymous Gradio queue
+ * Face-matched generation through ONE free engine (v0.9.7):
+ * FireRed-Image-Edit-1.0-Fast (prithivMLmods Space), ~10s GPU
+ * duration request per frame so a 4-frame set fits anonymous quota, anonymous Gradio queue
  * API from the browser — no signup, key or payment. No fallback
  * chain: mixing engines made faces inconsistent between frames.
  * One call per frame; if the free ZeroGPU quota (~2 GPU-min/day per
@@ -38,9 +40,9 @@ export interface IdentityFrameOutcome {
 }
 
 export interface IdentityResult {
-  /** One slot per requested frame; null where Qwen refused. */
+  /** One slot per requested frame; null where FireRed refused. */
   frames: (IdentityFrameOutcome | null)[];
-  /** Engine(s) that produced frames (Qwen only). */
+  /** Engine(s) that produced frames (FireRed only). */
   providerLabels: string[];
   /** Honest explanation when some (not all) frames could not be made. */
   partialError: string | null;
@@ -62,26 +64,40 @@ function timeoutSignal(ms: number, parent?: AbortSignal): AbortSignal {
   return controller.signal;
 }
 
-async function uploadPhoto(
-  provider: IdentityProvider,
-  photo: Blob,
-  signal?: AbortSignal,
-): Promise<string> {
-  const form = new FormData();
-  form.append('files', photo, 'reference.jpg');
-  const response = await fetch(`${provider.baseUrl}/gradio_api/upload`, {
-    method: 'POST',
-    body: form,
-    signal: timeoutSignal(UPLOAD_TIMEOUT_MS, signal),
+/** Blob -> data URI (FireRed takes inline base64, no upload endpoint). */
+function blobToDataUri(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('Could not read your photo.'));
+    reader.readAsDataURL(blob);
   });
-  if (!response.ok) {
-    throw new Error(`Photo upload to ${provider.shortLabel} failed (HTTP ${response.status}).`);
+}
+
+/**
+ * FireRed output aspect follows input aspect (long side -> 1024), so
+ * portrait-normalise to 768x1152 (cover-crop, upper-third anchor to
+ * keep faces) before base64. Falls back to the original photo.
+ */
+async function portraitDataUri(photo: Blob): Promise<string> {
+  try {
+    const bitmap = await createImageBitmap(photo);
+    const targetW = 768;
+    const targetH = 1152;
+    const scale = Math.max(targetW / bitmap.width, targetH / bitmap.height);
+    const w = bitmap.width * scale;
+    const h = bitmap.height * scale;
+    const canvas = document.createElement('canvas');
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no canvas');
+    ctx.drawImage(bitmap, (targetW - w) / 2, Math.min(0, (targetH - h) / 3), w, h);
+    bitmap.close();
+    return canvas.toDataURL('image/jpeg', 0.92);
+  } catch {
+    return blobToDataUri(photo);
   }
-  const paths = (await response.json()) as unknown;
-  if (!Array.isArray(paths) || typeof paths[0] !== 'string') {
-    throw new Error(`Photo upload to ${provider.shortLabel} returned no file path.`);
-  }
-  return paths[0];
 }
 
 async function joinQueue(
@@ -181,12 +197,12 @@ async function toDisplayUrl(remoteUrl: string, signal?: AbortSignal): Promise<st
 }
 
 /**
- * Prompt actually sent to Qwen — precise wording in lib/identity.ts.
+ * Prompt actually sent to FireRed — precise wording in lib/identity.ts.
  */
 const promptFor = buildProviderPrompt;
 
 /**
- * Generate face-matched frames with Qwen only. `onFrame` fires as
+ * Generate face-matched frames with FireRed only. `onFrame` fires as
  * each frame lands so partial results show immediately. Throws
  * only when NO frame could be generated.
  */
@@ -203,19 +219,17 @@ export async function generateFaceMatchedImages(options: {
 }): Promise<IdentityResult> {
   const { photo, framePrompts, frameBriefs, couple, seed, onProgress, onFrame, signal } = options;
   const frameCount = framePrompts.length;
-  const uploadedPaths = new Map<string, Promise<string>>();
+  let photoDataUri: Promise<string> | null = null;
 
-  const uploadedPathFor = (provider: IdentityProvider): Promise<string> => {
-    let pending = uploadedPaths.get(provider.id);
-    if (!pending) {
+  const dataUriFor = (provider: IdentityProvider): Promise<string> => {
+    if (!photoDataUri) {
       onProgress({
         providerLabel: provider.label,
-        message: `Uploading your photo to ${provider.shortLabel}…`,
+        message: `Preparing your photo for ${provider.shortLabel}…`,
       });
-      pending = uploadPhoto(provider, photo, signal);
-      uploadedPaths.set(provider.id, pending);
+      photoDataUri = portraitDataUri(photo);
     }
-    return pending;
+    return photoDataUri;
   };
 
   const runCall = async (
@@ -225,11 +239,11 @@ export async function generateFaceMatchedImages(options: {
     samples: number,
     frameIndex?: number,
   ): Promise<string[]> => {
-    const uploadedPath = await uploadedPathFor(provider);
+    const imageDataUri = await dataUriFor(provider);
     const data = buildProviderData(
       provider,
       promptFor(provider, basePrompt, frameIndex === undefined ? undefined : frameBriefs?.[frameIndex], couple),
-      uploadedPath,
+      imageDataUri,
       callSeed,
       samples,
     );
@@ -249,6 +263,7 @@ export async function generateFaceMatchedImages(options: {
       (message) => onProgress({ providerLabel: provider.label, frameIndex, percent: 55, message }),
       signal,
     );
+    if (isBlockedOutput(output)) throw new IdentityGenerationError('blocked by safety filter');
     const remoteUrls = extractProviderImageUrls(provider, output, provider.baseUrl);
     if (remoteUrls.length === 0) {
       throw new Error(`${provider.shortLabel} finished but returned no image.`);
@@ -306,7 +321,7 @@ export async function generateFaceMatchedImages(options: {
     if (quotaFailure?.error instanceof IdentityGenerationError) throw quotaFailure.error;
     if (last instanceof IdentityGenerationError) throw last;
     throw new IdentityGenerationError(
-      last instanceof Error ? last.message : 'Qwen Image Edit failed.',
+      last instanceof Error ? last.message : 'FireRed Image Edit failed.',
     );
   }
 

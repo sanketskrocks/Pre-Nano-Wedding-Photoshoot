@@ -7,7 +7,7 @@ and what is only an idea.
 ## Now (shipped)
 
 - [x] **Free face-matched generation**: both faces best-effort from one
-      photo via Qwen-Image-Edit-2511-Fast, one frame per call — one
+      photo via FireRed-Image-Edit-1.0-Fast, one frame per call — one
       engine per set for consistent faces (v0.9.6, after mixed-engine
       chains flipped identity mid-set); no signup, key or payment;
       partial results kept on quota refusal

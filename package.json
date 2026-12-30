@@ -1,6 +1,6 @@
 {
   "name": "pre-nano-wedding-photoshoot",
-  "version": "0.9.6",
+  "version": "0.9.7",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -45,13 +45,8 @@
     "photography",
     "wedding",
     "pollinations",
-    "pulid",
     "free",
-    "dreamo",
-    "flux",
-    "qwen-image-edit",
-    "firered-image-edit",
-    "flux2-klein"
+    "firered-image-edit"
   ],
   "engines": {
     "node": ">=20"

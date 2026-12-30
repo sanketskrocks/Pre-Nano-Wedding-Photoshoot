@@ -17,7 +17,7 @@ npm run dev
 ```
 
 No keys or environment setup: generation uses free public services
-(Qwen-Image-Edit-2511-Fast Hugging Face Space for face matching,
+(FireRed-Image-Edit-1.0-Fast Hugging Face Space for face matching,
 Pollinations for concept-only frames).
 
 ## Pull requests

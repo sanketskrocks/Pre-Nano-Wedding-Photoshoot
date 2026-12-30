@@ -8,7 +8,7 @@ consistently.
 Client-side React + TypeScript + Vite app that generates AI pre-wedding
 photoshoot concepts from one photo, a scene and an outfit direction.
 100% free, no signup/key/payment: face-matched mode uses ONE free
-engine — Qwen-Image-Edit-2511-Fast (linoyts Space, anonymous Gradio
+engine — FireRed-Image-Edit-1.0-Fast (prithivMLmods Space, anonymous Gradio
 queue API). No fallback chain: mixed engines made faces inconsistent
 between frames (live 2026-12-29 gender flip). Concept-only mode uses
 Pollinations text-to-image (faces NOT matched, always labelled);
@@ -28,7 +28,7 @@ Always run typecheck, tests and build before proposing a change as done.
 
 - Never commit secrets, `.env` files, or photos of real people.
 - No keys, signup or payment for generation — ever. Free means free.
-- Qwen edits from the whole photo and can keep both faces,
+- FireRed edits from the whole photo and can keep both faces,
   best-effort. Never claim both
   couple faces are matched as a guarantee. Concept frames must stay
   labelled "faces not matched"; preview cards stay labelled PREVIEW.
@@ -36,15 +36,17 @@ Always run typecheck, tests and build before proposing a change as done.
   Prompt craft lives in `lib/prompt.ts` (shot-plan variation, physical
   action staging, skin/colour realism, partner differentiation,
   catalogue-copy restraint) feeding a structured FrameBrief;
-  precise Qwen prompt (command + keep-unchanged + change-only +
+  precise FireRed prompt (identity source + keep-unchanged + change-only +
   avoid list) in `lib/identity.ts`, word budget tested.
   Couple composition is user-stated (Woman+Man default / Woman+Woman /
   Man+Man selector) and injected as exact Person 1/Person 2
   instructions into every provider prompt — never conditional wording
   (live 2026-12-29 gender flip). Never reintroduce oversaturation /
   soft-focus / glowing-skin language into prompts or catalogue copy.
-- The photo is uploaded only in face-matched mode, only after the
-  consent checkbox, only to the identity Space. Concept/preview modes
+- The photo is sent (inline base64, portrait-normalised 768x1152)
+  only in face-matched mode, only after the consent checkbox, only
+  to the identity Space. FireRed GPU duration ~10s/frame fits anon
+  quota; Qwen-only returned 0 frames on quota 2026-12-29/30. Concept/preview modes
   never upload it.
 - Anonymous ZeroGPU quota is ~2 GPU-min/day per visitor IP (resets
   ~24h); a bare SSE error/null is a quota refusal. Surface it honestly,

@@ -64,7 +64,7 @@ const EmptyCanvas: React.FC<{ mode: GenerationMode }> = ({ mode }) => (
       <div className="step-card">
         <span className="n">03</span>
         <h4>Generate free</h4>
-        <p>Qwen Image Edit, one free engine. No signup, no key, no payment — ever.</p>
+        <p>FireRed Image Edit, one free engine. No signup, no key, no payment — ever.</p>
       </div>
     </div>
   </div>
@@ -155,7 +155,7 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
 
       <p className="canvas-foot">
         100% free — no signup, no key, no payment. Face matching by one free
-        engine, Qwen-Image-Edit-2511-Fast on Hugging Face: it edits from your
+        engine, FireRed-Image-Edit-1.0-Fast on Hugging Face: it edits from your
         whole photo and can keep both faces best-effort, about 2 free GPU
         minutes per visitor per day; if quota refuses mid-set, finished
         frames are kept. Concept-only frames by

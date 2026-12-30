@@ -1,20 +1,20 @@
 /**
- * Face-matched generation via ONE free engine (v0.9.6, maintainer
- * decision 2026-12-29): Qwen-Image-Edit-2511-Fast (linoyts Space).
+ * Face-matched generation via ONE free engine (v0.9.7, maintainer
+ * decision 2026-12-30): FireRed-Image-Edit-1.0-Fast (prithivMLmods Space).
  * Mixing engines in one set made faces inconsistent between frames
  * (live 2026-12-29: FireRed+DreamO gender flip), so there is no
- * fallback chain and no silent engine substitution. If Qwen's free
+ * fallback chain and no silent engine substitution. If FireRed's free
  * ZeroGPU quota (~2 GPU-min/day per visitor IP, resets ~24h after
  * first use) refuses mid-set, finished frames are kept, the missing
  * ones are reported honestly, and the user retries later.
- * Qwen edits from the whole photo, so both faces are kept
+ * FireRed edits from the whole photo, so both faces are kept
  * best-effort — never guaranteed exact. Concept/random faces are
  * NEVER substituted. Network code: services/identityService.ts.
  */
 
 import { coupleInstruction, type CoupleType, type FrameBrief } from './prompt';
 
-export type IdentityProviderId = 'qwen2511';
+export type IdentityProviderId = 'firered';
 
 export interface IdentityProvider {
   id: IdentityProviderId;
@@ -25,25 +25,28 @@ export interface IdentityProvider {
   spaceUrl: string;
   /** Whole-photo edit: both faces best-effort, never guaranteed. */
   preservesBothFaces: boolean;
+  /** Photo sent inline as base64 JSON (no upload endpoint). */
+  inputMode: 'base64';
 }
 
 export const IDENTITY_PROVIDERS: IdentityProvider[] = [
   {
-    id: 'qwen2511',
-    label: 'Qwen-Image-Edit-2511-Fast (Hugging Face Space by linoyts)',
-    shortLabel: 'Qwen Image Edit',
-    baseUrl: 'https://linoyts-qwen-image-edit-2511-fast.hf.space',
-    endpoint: 'infer',
-    spaceUrl: 'https://huggingface.co/spaces/linoyts/Qwen-Image-Edit-2511-Fast',
+    id: 'firered',
+    label: 'FireRed-Image-Edit-1.0-Fast (Hugging Face Space by prithivMLmods)',
+    shortLabel: 'FireRed Image Edit',
+    baseUrl: 'https://prithivmlmods-firered-image-edit-1-0-fast.hf.space',
+    endpoint: 'edit_image',
+    spaceUrl: 'https://huggingface.co/spaces/prithivMLmods/FireRed-Image-Edit-1.0-Fast',
     preservesBothFaces: true,
+    inputMode: 'base64',
   },
 ];
 
 /** Names every Space the photo may be uploaded to (consent/privacy copy). */
 export const IDENTITY_SPACE_NAMES =
-  'Qwen-Image-Edit-2511-Fast by linoyts';
+  'FireRed-Image-Edit-1.0-Fast by prithivMLmods';
 
-/** Photorealism block appended to the Qwen edit prompt. */
+/** Photorealism block appended to the FireRed edit prompt. */
 export const PHOTOREALISM_BLOCK =
   'Real unretouched matte skin, never waxy or plastic: visible pores, ' +
   'fine lines, slight uneven tone and small natural blemishes kept, no ' +
@@ -63,7 +66,7 @@ export const FRONTAL_FACE_INSTRUCTION =
   'faces large in the frame and in sharp focus.';
 
 /**
- * Precise Qwen prompt (v0.9.4 craft, kept): direct command,
+ * Precise FireRed prompt (v0.9.4 craft, kept): Picture 1 identity source,
  * explicit keep-unchanged invariants (face geometry, gender, hair,
  * skin tone, age, marks), change-only scene items, finish + avoid.
  * Couple composition is user-stated (selector) and injected exactly.
@@ -99,21 +102,21 @@ function trimWords(text: string, max: number): string {
 }
 
 /**
- * Qwen-Image-Edit-2511: command first ("show the same couple..."),
- * one clear transformation, keep-list repeated at the end where this
- * family weighs it. Rewrite stays off so it arrives verbatim.
+ * FireRed-Image-Edit: Picture 1 is the only identity source; explicit
+ * KEEP UNCHANGED invariants first, then CHANGE ONLY scene items.
+ * Couple selector states Person 1/Person 2 exactly — the 2026-12-29
+ * gender flip predated the selector; live retest must prove it fixes it.
  */
-export function buildQwenEditPrompt(brief: FrameBrief): string {
+export function buildFireRedEditPrompt(brief: FrameBrief): string {
   return [
-    'Show the same couple from Picture 1 in a new vertical 9:16 pre-wedding ' +
-      `photograph: ${trimWords(brief.action, 26)}, at ${trimWords(brief.location, 12)}, ` +
-      `wearing ${trimWords(brief.wardrobe, 12)}. Framing: ${trimWords(brief.shot, 10)}. ` +
-      `Lighting: ${brief.lighting.charAt(0).toLowerCase()}${brief.lighting.slice(1)}. ` +
-      'Both faces front or gentle three-quarter to camera, never in profile; ' +
-      'one simple hand action only, relaxed hands.',
+    'Picture 1 is the only identity source. Edit it into a new vertical 9:16 pre-wedding photograph.',
     coupleInstruction(brief.couple),
+    KEEP_BOTH,
+    `CHANGE ONLY: location to ${trimWords(brief.location, 9)}; wardrobe to ${trimWords(brief.wardrobe, 9)}; ` +
+      `action to ${trimWords(brief.action, 20)}; framing to ${trimWords(brief.shot, 10)}; ` +
+      `lighting to ${brief.lighting.charAt(0).toLowerCase()}${brief.lighting.slice(1)}. ` +
+      'Both faces front or gentle three-quarter to camera, never in profile; one simple hand action only, relaxed hands.',
     FINISH,
-    `Keep unchanged: ${KEEP_BOTH.replace('KEEP UNCHANGED — both people exactly as in Picture 1: ', 'both people exactly as in Picture 1 — ')}`,
     AVOID,
   ].join('\n');
 }
@@ -138,14 +141,14 @@ export function buildEditFramePrompt(basePrompt: string, couple: CoupleType = 'w
   );
 }
 
-/** The exact prompt sent to Qwen: precise brief prompt, or legacy wrapper. */
+/** The exact prompt sent to FireRed: precise brief prompt, or legacy wrapper. */
 export function buildProviderPrompt(
   _provider: IdentityProvider,
   basePrompt: string,
   brief?: FrameBrief,
   couple: CoupleType = brief?.couple ?? 'woman-man',
 ): string {
-  return brief ? buildQwenEditPrompt(brief) : buildEditFramePrompt(basePrompt, couple);
+  return brief ? buildFireRedEditPrompt(brief) : buildEditFramePrompt(basePrompt, couple);
 }
 
 function clampSeed(seed: number, max: number): number {
@@ -153,34 +156,32 @@ function clampSeed(seed: number, max: number): number {
 }
 
 /**
- * Qwen-Image-Edit-2511-Fast /infer argument order (verified):
- * gallery of {image, caption}, prompt, seed, randomize, true_guidance,
- * steps (4-step fast model), height, width, rewrite_prompt (off: our
- * prompt already carries the identity instructions verbatim).
+ * FireRed-Image-Edit-1.0-Fast /edit_image argument order (verified
+ * /gradio_api/info 2026-12-27): images_b64_json (JSON string of
+ * base64 data-URI list, no upload), prompt, seed, randomize,
+ * guidance, steps. Frontend defaults guidance 1.0 / steps 4; GPU
+ * duration request only ~10s/frame, fitting anonymous quota.
  */
-export function buildQwenEditData(prompt: string, uploadedPath: string, seed: number): unknown[] {
+export function buildFireRedEditData(prompt: string, imageDataUri: string, seed: number): unknown[] {
   return [
-    [{ image: { path: uploadedPath }, caption: null }],
+    JSON.stringify([imageDataUri]),
     prompt,
     clampSeed(seed, 2_147_483_647),
     false,
-    1.0, // true_guidance (fast-model default)
-    4, // steps
-    1152, // height
-    768, // width
-    false, // rewrite_prompt
+    1.0, // guidance (Space frontend default)
+    4, // steps (fast model)
   ];
 }
 
-/** Payload builder dispatch used by the service (Qwen only). */
+/** Payload builder dispatch used by the service (FireRed only). */
 export function buildProviderData(
   _provider: IdentityProvider,
   prompt: string,
-  uploadedPath: string,
+  imageDataUri: string,
   seed: number,
   _samples: number,
 ): unknown[] {
-  return buildQwenEditData(prompt, uploadedPath, seed);
+  return buildFireRedEditData(prompt, imageDataUri, seed);
 }
 
 export type IdentityErrorKind = 'quota' | 'face' | 'blocked' | 'other';
@@ -206,7 +207,7 @@ export function isQuotaError(message: string | null | undefined): boolean {
 }
 
 export const QUOTA_EXPLANATION =
-  'Qwen Image Edit runs on a shared free GPU pool of about ' +
+  'FireRed Image Edit runs on a shared free GPU pool of about ' +
   '2 minutes per day for each visitor, and that allowance is used up for now ' +
   '(it resets roughly 24 hours after first use). Nothing was charged. ' +
   'Try again later — or use Concept-only mode meanwhile, noting concept ' +
@@ -217,7 +218,7 @@ export function friendlyIdentityError(message: string | null | undefined): strin
   const kind = classifyIdentityError(message);
   if (kind === 'quota') return QUOTA_EXPLANATION;
   if (kind === 'blocked') {
-    return 'Qwen Image Edit blocked that request on its safety filter. Try a different scene or photo.';
+    return 'FireRed Image Edit blocked that request on its safety filter. Try a different scene or photo.';
   }
   if (kind === 'face') {
     return 'No clear face was found in that photo. Upload a clear, front-facing photo where the main face is large and sharp.';
@@ -288,15 +289,25 @@ export function extractImageUrls(output: unknown, baseUrl: string): string[] {
   return urls;
 }
 
-/** Qwen returns [result gallery, seed]; take element 0 only. */
+/** FireRed returns {image: data-uri, seed, status} (maybe wrapped in array); blocked status = safety refusal. */
+export function isBlockedOutput(output: unknown): boolean {
+  const check = (v: unknown): boolean => {
+    if (Array.isArray(v)) return v.some(check);
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      if (o.status === 'blocked') return true;
+      return Object.values(o).some(check);
+    }
+    return false;
+  };
+  return check(output);
+}
 export function extractProviderImageUrls(
-  provider: IdentityProvider,
+  _provider: IdentityProvider,
   output: unknown,
   baseUrl: string,
 ): string[] {
-  if (Array.isArray(output)) {
-    return extractImageUrls(output[0], baseUrl);
-  }
+  if (isBlockedOutput(output)) return [];
   return extractImageUrls(output, baseUrl);
 }
 
@@ -314,7 +325,7 @@ export interface ChainOutcome {
 
 /**
  * Single-engine frame runner (pure orchestration; network attempt
- * injected). One Qwen call per frame; on quota/no-face/blocked
+ * injected). One FireRed call per frame; on quota/no-face/blocked
  * refusal stop — finished frames kept, missing reported honestly,
  * no other engine substituted.
  */

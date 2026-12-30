@@ -40,7 +40,7 @@ const MODES: Array<{ id: GenerationMode; label: string; hint: string }> = [
   {
     id: 'face',
     label: 'Face-matched',
-    hint: 'Your faces, matched by Qwen-Image-Edit-2511 (one free engine, consistent across the set). No signup, key or payment. Free GPU allowance is about 2 minutes/day per visitor — if it refuses mid-set, finished frames are kept and you retry the rest later.',
+    hint: 'Your faces, matched by FireRed-Image-Edit-1.0 (one free engine, consistent across the set). No signup, key or payment. Each frame uses about 10 seconds of the free GPU allowance (about 2 minutes/day per visitor) — if it refuses mid-set, finished frames are kept and you retry the rest later.',
   },
   {
     id: 'concept',
@@ -154,8 +154,8 @@ export const InputPanel: React.FC<InputPanelProps> = ({
             />
             <span>
               I have permission to use this photo. It will be{' '}
-              <strong>uploaded to a free Hugging Face Space</strong> (Qwen-Image-Edit-2511-Fast
-              by linoyts) only to generate my frames. Qwen edits from the whole
+              <strong>uploaded to a free Hugging Face Space</strong> (FireRed-Image-Edit-1.0-Fast
+              by prithivMLmods) only to generate my frames. FireRed edits from the whole
               photo and can keep both faces, best-effort — never guaranteed.
             </span>
           </label>
