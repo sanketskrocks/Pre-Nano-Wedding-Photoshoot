@@ -7,6 +7,7 @@ import {
   frameCaption,
   framePlan,
   lightingFor,
+  pickPoseAt,
   pickPoses,
   poseTitle,
   restrainCatalogueCopy,
@@ -43,6 +44,17 @@ describe('pickPoses', () => {
 
   it('returns an empty list for a non-positive count', () => {
     expect(pickPoses(scene, 0)).toEqual([]);
+  });
+});
+
+describe('pickPoseAt (one frame at a time)', () => {
+  it('walks poses in order and wraps, so regenerate is another shot', () => {
+    const n = scene.poseFocus.length;
+    expect(pickPoseAt(scene, 0).index).toBe(0);
+    expect(pickPoseAt(scene, 1).index).toBe(1 % n);
+    expect(pickPoseAt(scene, n).index).toBe(0);
+    expect(pickPoseAt(scene, 0).description).toBe(scene.poseFocus[0]);
+    if (n > 1) expect(pickPoseAt(scene, 1).description).not.toBe(pickPoseAt(scene, 0).description);
   });
 });
 

@@ -6,8 +6,8 @@ import {
   buildEditFramePrompt,
   buildProviderData,
   buildProviderPrompt,
-  buildFireRedEditData,
-  buildFireRedEditPrompt,
+  buildQwenEditData,
+  buildQwenEditPrompt,
   classifyIdentityError,
   extractImageUrls,
   extractProviderImageUrls,
@@ -19,38 +19,42 @@ import {
 import { buildFrameBrief } from '../lib/prompt';
 import { outfitOptions, sceneOptions } from '../constants';
 
-const firered = IDENTITY_PROVIDERS[0];
+const qwen = IDENTITY_PROVIDERS[0];
 
-describe('single engine (v0.9.7)', () => {
-  it('FireRed-Image-Edit-1.0-Fast is the only face-matched engine', () => {
-    expect(IDENTITY_PROVIDERS.map((p) => p.id)).toEqual(['firered']);
-    expect(firered.preservesBothFaces).toBe(true);
-    expect(IDENTITY_SPACE_NAMES).toBe('FireRed-Image-Edit-1.0-Fast by prithivMLmods');
+describe('single engine, one frame at a time (v0.9.8)', () => {
+  it('Qwen-Image-Edit-2511-Fast is the only face-matched engine', () => {
+    expect(IDENTITY_PROVIDERS.map((p) => p.id)).toEqual(['qwen2511fast']);
+    expect(qwen.preservesBothFaces).toBe(true);
+    expect(IDENTITY_SPACE_NAMES).toBe('Qwen-Image-Edit-2511-Fast by linoyts');
   });
 
-  it('builds FireRed edit data: base64 JSON input, guidance 1, 4 steps', () => {
-    const data = buildFireRedEditData('edit prompt', 'data:image/jpeg;base64,AAA', 7);
-    expect(data).toHaveLength(6);
-    expect(JSON.parse(data[0] as string)).toEqual(['data:image/jpeg;base64,AAA']);
+  it('builds Qwen /infer data: uploaded gallery path, guidance 1, 4 steps, 768x1152', () => {
+    const data = buildQwenEditData('edit prompt', '/tmp/gradio/abc/reference.jpg', 7);
+    expect(data).toHaveLength(9);
+    expect(data[0]).toEqual([{ image: { path: '/tmp/gradio/abc/reference.jpg' }, caption: null }]);
     expect(data[1]).toBe('edit prompt');
     expect(data[2]).toBe(7);
-    expect(data[3]).toBe(false);
-    expect(data[4]).toBe(1.0);
-    expect(data[5]).toBe(4);
-    expect(buildProviderData(firered, 'p', 'data:image/jpeg;base64,AAA', 1, 1)).toHaveLength(6);
-    expect(firered.inputMode).toBe('base64');
-    expect(firered.endpoint).toBe('edit_image');
+    expect(data[3]).toBe(false); // randomize
+    expect(data[4]).toBe(1.0); // true guidance
+    expect(data[5]).toBe(4); // steps
+    expect(data[6]).toBe(1152); // height
+    expect(data[7]).toBe(768); // width
+    expect(data[8]).toBe(false); // rewrite prompt
+    expect(buildProviderData(qwen, 'p', '/tmp/x.jpg', 1, 1)).toHaveLength(9);
+    expect(qwen.inputMode).toBe('upload');
+    expect(qwen.endpoint).toBe('infer');
+    expect(qwen.baseUrl).toBe('https://linoyts-qwen-image-edit-2511-fast.hf.space');
   });
 });
 
-describe('precise FireRed prompt + couple selector', () => {
+describe('precise Qwen prompt + couple selector', () => {
   const haldi = sceneOptions.haldiMorning;
   const briefFor = (couple: 'woman-man' | 'woman-woman' | 'man-man') =>
     buildFrameBrief(haldi, outfitOptions.haldiYellow, haldi.poseFocus[0], 0, couple);
   const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
 
   it('identity source first, keep-unchanged before change-only', () => {
-    const prompt = buildFireRedEditPrompt(briefFor('woman-man'));
+    const prompt = buildQwenEditPrompt(briefFor('woman-man'));
     expect(prompt.startsWith('Picture 1 is the only identity source')).toBe(true);
     expect(prompt).toContain('KEEP UNCHANGED');
     expect(prompt).toContain('CHANGE ONLY:');
@@ -62,17 +66,17 @@ describe('precise FireRed prompt + couple selector', () => {
   });
 
   it('names Person 1/2 exactly for woman+man, never conditional', () => {
-    const prompt = buildProviderPrompt(firered, 'Base.', briefFor('woman-man'));
+    const prompt = buildProviderPrompt(qwen, 'Base.', briefFor('woman-man'));
     expect(prompt).toMatch(/Person 1 is a woman/);
     expect(prompt).toMatch(/Person 2 is a man/);
     expect(prompt).toMatch(/never render (Person 2|the man) as a woman/i);
   });
 
   it('woman+woman and man+man never instruct the opposite', () => {
-    const ww = buildProviderPrompt(firered, 'Base.', briefFor('woman-woman'));
+    const ww = buildProviderPrompt(qwen, 'Base.', briefFor('woman-woman'));
     expect(ww).toContain('exactly two women');
     expect(ww).not.toContain('Person 2 is a man');
-    const mm = buildProviderPrompt(firered, 'Base.', briefFor('man-man'));
+    const mm = buildProviderPrompt(qwen, 'Base.', briefFor('man-man'));
     expect(mm).toContain('exactly two men');
     expect(mm).toContain('Never render either person as a woman');
   });
@@ -83,7 +87,7 @@ describe('precise FireRed prompt + couple selector', () => {
     expect(prompt).toContain('exactly two men');
     expect(prompt).toContain('Keep both people exactly the same');
     expect(prompt).toContain('do not swap their identities');
-    expect(buildProviderPrompt(firered, 'Base.', undefined, 'man-man')).toContain('exactly two men');
+    expect(buildProviderPrompt(qwen, 'Base.', undefined, 'man-man')).toContain('exactly two men');
   });
 
   it('word budget holds for every scene/outfit/frame, no fake-look copy', () => {
@@ -91,7 +95,7 @@ describe('precise FireRed prompt + couple selector', () => {
       for (const outfit of Object.values(outfitOptions)) {
         for (let i = 0; i < 4; i += 1) {
           const b = buildFrameBrief(scene, outfit, scene.poseFocus[i % scene.poseFocus.length], i);
-          const prompt = buildFireRedEditPrompt(b);
+          const prompt = buildQwenEditPrompt(b);
           expect(words(prompt)).toBeLessThanOrEqual(240);
           expect(prompt).not.toMatch(/deeply saturated|glowing skin|soft focus/i);
         }
@@ -106,7 +110,8 @@ describe('quota error classification', () => {
       "'You have exceeded your ZeroGPU runs limit. Authenticate with a Hugging Face token for more quota'";
     expect(classifyIdentityError(live)).toBe('quota');
     expect(isQuotaError(live)).toBe(true);
-    expect(friendlyIdentityError(live)).toContain('2 minutes per day');
+    expect(friendlyIdentityError(live)).toContain('2 quality ');
+    expect(friendlyIdentityError(live)).toContain('frames per day');
     expect(friendlyIdentityError(live)).toContain('24 hours');
   });
 
@@ -128,24 +133,26 @@ describe('quota error classification', () => {
 });
 
 describe('extractProviderImageUrls', () => {
-  it('FireRed: extracts inline data-URI image, blocked returns none', () => {
-    const uri = 'data:image/png;base64,iVBORw0KGgo=';
-    expect(extractProviderImageUrls(firered, [{ image: uri, seed: 7, status: 'ok' }], 'https://f.hf.space')).toEqual([uri]);
-    expect(extractProviderImageUrls(firered, [{ image: '', seed: 7, status: 'blocked' }], 'https://f.hf.space')).toEqual([]);
-    expect(extractImageUrls(null, 'https://f.hf.space')).toEqual([]);
+  it('Qwen: extracts FileData image URL from /infer output, blocked returns none', () => {
+    const out = [{ path: '/tmp/gradio/out/result.png', url: 'https://q.hf.space/gradio_api/file=/tmp/gradio/out/result.png' }, 7];
+    expect(extractProviderImageUrls(qwen, out, 'https://q.hf.space')).toEqual([
+      'https://q.hf.space/gradio_api/file=/tmp/gradio/out/result.png',
+    ]);
+    expect(extractProviderImageUrls(qwen, [{ status: 'blocked' }], 'https://q.hf.space')).toEqual([]);
+    expect(extractImageUrls(null, 'https://q.hf.space')).toEqual([]);
   });
 });
 
 describe('runIdentityChain (single engine, partials kept)', () => {
-  it('FireRed fills all frames when quota allows', async () => {
-    const attemptFrame = vi.fn(async (_p: unknown, i: number) => `firered-${i}`);
+  it('Qwen fills the single requested frame when quota allows', async () => {
+    const attemptFrame = vi.fn(async (_p: unknown, i: number) => `qwen-${i}`);
     const outcome = await runIdentityChain({
-      frameCount: 4,
+      frameCount: 1,
       providers: IDENTITY_PROVIDERS,
       attemptFrame,
     });
-    expect(outcome.frames.map((f) => f?.url)).toEqual(['firered-0', 'firered-1', 'firered-2', 'firered-3']);
-    expect(outcome.frames.every((f) => f?.provider.id === 'firered')).toBe(true);
+    expect(outcome.frames.map((f) => f?.url)).toEqual(['qwen-0']);
+    expect(outcome.frames.every((f) => f?.provider.id === 'qwen2511fast')).toBe(true);
   });
 
   it('quota refusal mid-set keeps finished frames, stops, substitutes nothing', async () => {
@@ -156,15 +163,15 @@ describe('runIdentityChain (single engine, partials kept)', () => {
       attemptFrame: async (_p, i) => {
         seen.push(i);
         if (i >= 2) throw new IdentityGenerationError('');
-        return `firered-${i}`;
+        return `qwen-${i}`;
       },
     });
-    expect(outcome.frames.map((f) => f?.url ?? null)).toEqual(['firered-0', 'firered-1', null, null]);
+    expect(outcome.frames.map((f) => f?.url ?? null)).toEqual(['qwen-0', 'qwen-1', null, null]);
     expect(seen).toEqual([0, 1, 2]);
     expect(outcome.failures).toHaveLength(1);
   });
 
-  it('returns nulls (never random faces) when FireRed refuses outright', async () => {
+  it('returns nulls (never random faces) when Qwen refuses outright', async () => {
     const outcome = await runIdentityChain({
       frameCount: 2,
       providers: IDENTITY_PROVIDERS,
@@ -181,10 +188,10 @@ describe('runIdentityChain (single engine, partials kept)', () => {
       providers: IDENTITY_PROVIDERS,
       attemptFrame: async (_p, i) => {
         if (i === 1) throw new Error('network blip');
-        return `firered-${i}`;
+        return `qwen-${i}`;
       },
     });
-    expect(outcome.frames.map((f) => f?.url ?? null)).toEqual(['firered-0', null, 'firered-2']);
+    expect(outcome.frames.map((f) => f?.url ?? null)).toEqual(['qwen-0', null, 'qwen-2']);
   });
 });
 

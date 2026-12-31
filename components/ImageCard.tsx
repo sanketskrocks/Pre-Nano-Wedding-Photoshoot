@@ -70,10 +70,10 @@ export const ImageCard: React.FC<ImageCardProps> = ({ image, onRegenerate, onPre
               <button
                 type="button"
                 onClick={() => onRegenerate(image.id)}
-                aria-label={`Regenerate frame: ${image.title}`}
+                aria-label={`Generate another frame instead of: ${image.title}`}
                 disabled={isGenerating}
               >
-                <Icon name="rotate-ccw" size={13} /> Regenerate
+                <Icon name="rotate-ccw" size={13} /> Another frame
               </button>
             </div>
           </>

@@ -30,7 +30,7 @@ export type { CoupleType };
  * 6. Lighting direction derived from the scene (time, source, quality)
  *    instead of a generic "cinematic lighting" wish.
  *
- * The precise FireRed instruction prompt lives in lib/identity.ts
+ * The precise Qwen instruction prompt lives in lib/identity.ts
  * (buildProviderPrompt): direct command, explicit keep-unchanged
  * list, change-only scene items, exact couple composition.
  * Pollinations concept gets the 'concept' variant (generic couple,
@@ -68,6 +68,17 @@ export function pickPoses(
     picks.push({ description, title: poseTitle(description), index });
   }
   return picks;
+}
+
+/**
+ * One-frame-at-a-time shot rotation (v0.9.8): shot N takes pose
+ * N mod pose count, so Generate then Regenerate walks the scene's
+ * poses in order instead of repeating the same frame.
+ */
+export function pickPoseAt(scene: Scene, shotIndex: number): PosePick {
+  const index = ((shotIndex % scene.poseFocus.length) + scene.poseFocus.length) % scene.poseFocus.length;
+  const description = scene.poseFocus[index];
+  return { description, title: poseTitle(description), index };
 }
 
 export function poseTitle(description: string): string {
@@ -484,7 +495,7 @@ function trimWords(text: string, max: number): string {
  * prompt is built from (lib/identity.ts). Fields are pre-trimmed and
  * catalogue-restrained so per-provider builders can spend their word
  * budget on identity instructions, not mood copy. Editors
- * FireRed-Image-Edit follows short, precise
+ * Qwen-Image-Edit follows short, precise
  * instructions far better than a 300-word paragraph.
  */
 export interface FrameBrief {

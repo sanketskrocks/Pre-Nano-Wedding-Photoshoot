@@ -40,17 +40,17 @@ const MODES: Array<{ id: GenerationMode; label: string; hint: string }> = [
   {
     id: 'face',
     label: 'Face-matched',
-    hint: 'Your faces, matched by FireRed-Image-Edit-1.0 (one free engine, consistent across the set). No signup, key or payment. Each frame uses about 10 seconds of the free GPU allowance (about 2 minutes/day per visitor) — if it refuses mid-set, finished frames are kept and you retry the rest later.',
+    hint: 'One quality frame at a time, matched by Qwen-Image-Edit-2511 — best free face quality. No signup, key or payment. Each frame uses about a minute of the free GPU allowance, so about 2 frames/day per visitor; regenerate for another shot.',
   },
   {
     id: 'concept',
     label: 'Concept only',
-    hint: 'Free text-to-image, about 1 image every 45 seconds, small watermark. Faces are generic AI people — NOT matched to your photo, which is never uploaded.',
+    hint: 'One free text-to-image frame, about 45 seconds, small watermark. Faces are generic AI people — NOT matched to your photo, which is never uploaded.',
   },
   {
     id: 'preview',
     label: 'Preview',
-    hint: 'Instant placeholder cards. Explore scenes, outfits, prompts and downloads with no generation.',
+    hint: 'Instant placeholder card. Explore scenes, outfits, prompts and downloads with no generation.',
   },
 ];
 
@@ -154,9 +154,9 @@ export const InputPanel: React.FC<InputPanelProps> = ({
             />
             <span>
               I have permission to use this photo. It will be{' '}
-              <strong>uploaded to a free Hugging Face Space</strong> (FireRed-Image-Edit-1.0-Fast
-              by prithivMLmods) only to generate my frames. FireRed edits from the whole
-              photo and can keep both faces, best-effort — never guaranteed.
+              <strong>uploaded to a free Hugging Face Space</strong> (Qwen-Image-Edit-2511-Fast
+              by linoyts) only to generate my frame. Qwen edits from the whole
+              photo aiming for an exact replica of both faces, best-effort — never guaranteed.
             </span>
           </label>
         </section>
@@ -165,7 +165,7 @@ export const InputPanel: React.FC<InputPanelProps> = ({
       <div className="composer">
         <div className="composer-card">
           <div className="composer-summary" aria-label="Current generation setup">
-            <span className="tag">{mode === 'face' ? 'Face-matched · 9:16 ×4' : mode === 'concept' ? 'Concept · 9:16 ×4' : 'Preview ×4'}</span>
+            <span className="tag">{mode === 'face' ? 'Face-matched · 9:16 ×1' : mode === 'concept' ? 'Concept · 9:16 ×1' : 'Preview ×1'}</span>
             {selectedScene && <span className="tag">{sceneTitle(sceneOptions[selectedScene].description)}</span>}
             {selectedOutfit && <span className="tag">{outfitOptions[selectedOutfit].name}</span>}
             <span className="tag">{coupleLabel(couple)}</span>
@@ -178,10 +178,10 @@ export const InputPanel: React.FC<InputPanelProps> = ({
             disabled={!isReady || isGenerating}
             aria-label={
               mode === 'face'
-                ? 'Generate four face-matched photoshoot frames for free'
+                ? 'Generate one face-matched photoshoot frame for free'
                 : mode === 'concept'
-                  ? 'Generate four concept-only frames, faces not matched'
-                  : 'Generate instant preview placeholder set'
+                  ? 'Generate one concept-only frame, faces not matched'
+                  : 'Generate instant preview placeholder'
             }
           >
             {isGenerating ? (
@@ -194,9 +194,9 @@ export const InputPanel: React.FC<InputPanelProps> = ({
                 <Icon name="sparkles" size={18} />
                 <span>
                   {mode === 'face'
-                    ? 'Generate 4 frames'
+                    ? 'Generate 1 frame'
                     : mode === 'concept'
-                      ? 'Generate concept frames'
+                      ? 'Generate concept frame'
                       : 'Generate preview'}
                 </span>
               </>

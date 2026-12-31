@@ -12,15 +12,15 @@ import {
 import type { CoupleType, FrameBrief } from '../lib/prompt';
 
 /**
- * Face-matched generation through ONE free engine (v0.9.7):
- * FireRed-Image-Edit-1.0-Fast (prithivMLmods Space), ~10s GPU
- * duration request per frame so a 4-frame set fits anonymous quota, anonymous Gradio queue
- * API from the browser — no signup, key or payment. No fallback
- * chain: mixing engines made faces inconsistent between frames.
- * One call per frame; if the free ZeroGPU quota (~2 GPU-min/day per
- * visitor) refuses mid-set, finished frames are kept and the
- * missing ones reported honestly. Concept faces never substituted.
- * Photo uploaded only after UI consent naming the Space.
+ * Face-matched generation through ONE free quality engine, ONE
+ * frame at a time (v0.9.8): Qwen-Image-Edit-2511-Fast (linoyts
+ * Space), ~60s GPU duration request per frame against the
+ * ~120s/day anonymous ZeroGPU allowance — one frame fits, about
+ * two per day per visitor; a 4-frame set never could. Anonymous
+ * Gradio queue API from the browser — no signup, key or payment.
+ * No fallback chain, no silent substitution; quota refusals are
+ * reported honestly. Concept faces never substituted. Photo
+ * uploaded only after UI consent naming the Space.
  */
 
 export { IdentityGenerationError };
@@ -40,9 +40,9 @@ export interface IdentityFrameOutcome {
 }
 
 export interface IdentityResult {
-  /** One slot per requested frame; null where FireRed refused. */
+  /** One slot per requested frame; null where Qwen refused. */
   frames: (IdentityFrameOutcome | null)[];
-  /** Engine(s) that produced frames (FireRed only). */
+  /** Engine(s) that produced frames (Qwen only). */
   providerLabels: string[];
   /** Honest explanation when some (not all) frames could not be made. */
   partialError: string | null;
@@ -64,22 +64,12 @@ function timeoutSignal(ms: number, parent?: AbortSignal): AbortSignal {
   return controller.signal;
 }
 
-/** Blob -> data URI (FireRed takes inline base64, no upload endpoint). */
-function blobToDataUri(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error('Could not read your photo.'));
-    reader.readAsDataURL(blob);
-  });
-}
-
 /**
- * FireRed output aspect follows input aspect (long side -> 1024), so
- * portrait-normalise to 768x1152 (cover-crop, upper-third anchor to
- * keep faces) before base64. Falls back to the original photo.
+ * Portrait-normalise to 768x1152 (cover-crop, upper-third anchor to
+ * keep faces) so Qwen edits a clean vertical reference. Falls back
+ * to the original photo.
  */
-async function portraitDataUri(photo: Blob): Promise<string> {
+async function portraitBlob(photo: Blob): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(photo);
     const targetW = 768;
@@ -94,10 +84,37 @@ async function portraitDataUri(photo: Blob): Promise<string> {
     if (!ctx) throw new Error('no canvas');
     ctx.drawImage(bitmap, (targetW - w) / 2, Math.min(0, (targetH - h) / 3), w, h);
     bitmap.close();
-    return canvas.toDataURL('image/jpeg', 0.92);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.92),
+    );
+    return blob ?? photo;
   } catch {
-    return blobToDataUri(photo);
+    return photo;
   }
+}
+
+/** Upload the photo to the Space (Gradio /upload); returns server path. */
+async function uploadPhoto(
+  provider: IdentityProvider,
+  photo: Blob,
+  signal?: AbortSignal,
+): Promise<string> {
+  const form = new FormData();
+  form.append('files', photo, 'reference.jpg');
+  const response = await fetch(`${provider.baseUrl}/gradio_api/upload`, {
+    method: 'POST',
+    body: form,
+    signal: timeoutSignal(UPLOAD_TIMEOUT_MS, signal),
+  });
+  if (!response.ok) {
+    throw new Error(`${provider.shortLabel} refused the photo upload (HTTP ${response.status}).`);
+  }
+  const paths = (await response.json()) as unknown;
+  const path = Array.isArray(paths) ? paths[0] : null;
+  if (typeof path !== 'string' || !path) {
+    throw new Error(`${provider.shortLabel} returned no upload path.`);
+  }
+  return path;
 }
 
 async function joinQueue(
@@ -197,14 +214,14 @@ async function toDisplayUrl(remoteUrl: string, signal?: AbortSignal): Promise<st
 }
 
 /**
- * Prompt actually sent to FireRed — precise wording in lib/identity.ts.
+ * Prompt actually sent to Qwen — precise wording in lib/identity.ts.
  */
 const promptFor = buildProviderPrompt;
 
 /**
- * Generate face-matched frames with FireRed only. `onFrame` fires as
- * each frame lands so partial results show immediately. Throws
- * only when NO frame could be generated.
+ * Generate face-matched frame(s) with Qwen only — the app asks for
+ * ONE frame at a time. `onFrame` fires as each frame lands.
+ * Throws only when NO frame could be generated.
  */
 export async function generateFaceMatchedImages(options: {
   photo: Blob;
@@ -219,17 +236,17 @@ export async function generateFaceMatchedImages(options: {
 }): Promise<IdentityResult> {
   const { photo, framePrompts, frameBriefs, couple, seed, onProgress, onFrame, signal } = options;
   const frameCount = framePrompts.length;
-  let photoDataUri: Promise<string> | null = null;
+  let uploadedPath: Promise<string> | null = null;
 
-  const dataUriFor = (provider: IdentityProvider): Promise<string> => {
-    if (!photoDataUri) {
+  const pathFor = (provider: IdentityProvider): Promise<string> => {
+    if (!uploadedPath) {
       onProgress({
         providerLabel: provider.label,
-        message: `Preparing your photo for ${provider.shortLabel}…`,
+        message: `Uploading your photo to ${provider.shortLabel}…`,
       });
-      photoDataUri = portraitDataUri(photo);
+      uploadedPath = portraitBlob(photo).then((blob) => uploadPhoto(provider, blob, signal));
     }
-    return photoDataUri;
+    return uploadedPath;
   };
 
   const runCall = async (
@@ -239,11 +256,11 @@ export async function generateFaceMatchedImages(options: {
     samples: number,
     frameIndex?: number,
   ): Promise<string[]> => {
-    const imageDataUri = await dataUriFor(provider);
+    const imagePath = await pathFor(provider);
     const data = buildProviderData(
       provider,
       promptFor(provider, basePrompt, frameIndex === undefined ? undefined : frameBriefs?.[frameIndex], couple),
-      imageDataUri,
+      imagePath,
       callSeed,
       samples,
     );
@@ -254,7 +271,7 @@ export async function generateFaceMatchedImages(options: {
       message:
         frameIndex === undefined
           ? `Queued on ${provider.shortLabel} (free GPU, anonymous)…`
-          : `Frame ${frameIndex + 1} of ${frameCount} — queued on ${provider.shortLabel} (free GPU)…`,
+          : `Queued on ${provider.shortLabel} — one quality frame, free GPU…`,
     });
     const eventId = await joinQueue(provider, data, signal);
     const output = await streamResult(
@@ -296,7 +313,7 @@ export async function generateFaceMatchedImages(options: {
       if (remaining > 0) {
         onProgress({
           providerLabel: provider.label,
-          message: `${provider.shortLabel} could not run this (free GPU limit) — keeping finished frames, ${remaining} frame${remaining === 1 ? '' : 's'} not generated. Retry later after quota resets.`,
+          message: `${provider.shortLabel} could not run this (free GPU limit). Retry later after quota resets — about 2 quality frames per day are free.`,
         });
       }
     },
@@ -321,17 +338,16 @@ export async function generateFaceMatchedImages(options: {
     if (quotaFailure?.error instanceof IdentityGenerationError) throw quotaFailure.error;
     if (last instanceof IdentityGenerationError) throw last;
     throw new IdentityGenerationError(
-      last instanceof Error ? last.message : 'FireRed Image Edit failed.',
+      last instanceof Error ? last.message : 'Qwen Image Edit failed.',
     );
   }
 
   const providerLabels = [...new Set(frames.flatMap((f) => (f ? [f.providerLabel] : [])))];
   const partialError =
     made < frameCount
-      ? `Only ${made} of ${frameCount} frames could be generated — the free GPU ` +
-        'allowance (about 2 minutes per day per visitor) ran out. ' +
-        'Your finished frames are kept; retry the missing ones later ' +
-        '(quota resets roughly 24 hours after first use).'
+      ? 'That frame could not be generated — the free GPU allowance ' +
+        '(about 2 quality frames per day per visitor) ran out. ' +
+        'Retry later (quota resets roughly 24 hours after first use).'
       : null;
   return { frames, providerLabels, partialError };
 }

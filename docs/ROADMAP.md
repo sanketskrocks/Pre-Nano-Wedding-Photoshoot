@@ -6,11 +6,12 @@ and what is only an idea.
 
 ## Now (shipped)
 
-- [x] **Free face-matched generation**: both faces best-effort from one
-      photo via FireRed-Image-Edit-1.0-Fast, one frame per call — one
-      engine per set for consistent faces (v0.9.6, after mixed-engine
-      chains flipped identity mid-set); no signup, key or payment;
-      partial results kept on quota refusal
+- [x] **Free face-matched generation**: both faces best-effort exact
+      replica from one photo via Qwen-Image-Edit-2511-Fast, ONE quality
+      frame at a time (v0.9.8 — FireRed rejected live for quality/faces;
+      Qwen's ~60s/frame fits the ~120s/day free allowance twice, a
+      4-frame set never could); regenerate for another shot; no signup,
+      key or payment; quota refusals reported honestly
 - [x] **Concept-only mode**: free Pollinations text-to-image, clearly
       labelled "faces not matched", sequential queue + countdown retries
 - [x] **Instant preview**: labelled placeholder cards, deep-link `?demo=1`

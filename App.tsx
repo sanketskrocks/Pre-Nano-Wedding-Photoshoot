@@ -9,7 +9,7 @@ import { CoupleType, GeneratedImage, GenerationMode, Message, SceneKey, OutfitKe
 import { generateFaceMatchedImages } from './services/identityService';
 import { generateConceptImage } from './services/freeImageService';
 import { sceneOptions, outfitOptions } from './constants';
-import { buildFrameBrief, buildFramePrompt, frameCaption, pickPoses } from './lib/prompt';
+import { buildFrameBrief, buildFramePrompt, frameCaption, pickPoseAt } from './lib/prompt';
 import { createPreviewImages } from './lib/demo';
 import { frameSeeds, runSequentialQueue } from './lib/pollinations';
 import { composeContactSheet } from './lib/contactSheet';
@@ -26,7 +26,9 @@ import {
 import { buildConceptBrief } from './lib/brief';
 import { downloadBlob } from './lib/download';
 
-const FRAME_COUNT = 4;
+/** One quality frame at a time (v0.9.8): Qwen charges ~60s GPU/frame
+ * against ~120s/day free allowance — regenerate for another frame. */
+const FRAME_COUNT = 1;
 
 /** `?demo=1` / `?preview=1` opens instant preview with a sample set. */
 function previewRequestedByUrl(): boolean {
@@ -79,6 +81,8 @@ const App: React.FC = () => {
   const historyRef = useRef<HistoryItem[]>([]);
   historyRef.current = history;
   const previewSeeded = useRef(false);
+  /** Next shot-plan index: each generate/regenerate takes the next shot. */
+  const shotIndexRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
   const imagesRef = useRef<GeneratedImage[]>([]);
   imagesRef.current = generatedImages;
@@ -159,24 +163,26 @@ const App: React.FC = () => {
     abortRef.current?.abort(new Error('Cancelled by user'));
   }, []);
 
-  /** Face-matched set: FireRed Image Edit only, partial results kept. */
+  /** One face-matched frame: Qwen Image Edit 2511 only. */
   const generateFaceSet = useCallback(
     async (sceneKey: SceneKey, outfitKey: OutfitKey, signal: AbortSignal) => {
       if (!photo) throw new Error('Upload a clear photo first — the largest face will be matched.');
       const scene = sceneOptions[sceneKey];
       const outfit = outfitOptions[outfitKey];
-      const poses = pickPoses(scene, FRAME_COUNT);
-      const framePrompts = poses.map((pose, i) =>
-        buildFramePrompt(scene, outfit, pose.description, i, 'identity', couple),
+      const shotIndex = shotIndexRef.current;
+      shotIndexRef.current += 1;
+      const poses = [pickPoseAt(scene, shotIndex)];
+      const framePrompts = poses.map((pose) =>
+        buildFramePrompt(scene, outfit, pose.description, shotIndex, 'identity', couple),
       );
-      const frameBriefs = poses.map((pose, i) =>
-        buildFrameBrief(scene, outfit, pose.description, i, couple),
+      const frameBriefs = poses.map((pose) =>
+        buildFrameBrief(scene, outfit, pose.description, shotIndex, couple),
       );
       const seed = Math.floor(Math.random() * 1_000_000_000);
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
         id: i + 1,
         url: null,
-        title: `${i + 1}. ${frameCaption(pose.description, i)}`,
+        title: `${shotIndex + 1}. ${frameCaption(pose.description, shotIndex)}`,
         prompt: framePrompts[i],
         status: 'loading',
         statusText: 'Queued — waiting for the free face-matching service…',
@@ -186,7 +192,7 @@ const App: React.FC = () => {
       snapshotHistory(imagesRef.current);
       replaceImages(initial);
       setLastSet({ sceneKey, outfitKey, mode: 'face', couple });
-      setProgress('Matching your face on the free GPU…');
+      setProgress('Matching your faces on the free GPU — one quality frame…');
 
       try {
         const { frames, providerLabels, partialError } = await generateFaceMatchedImages({
@@ -233,8 +239,9 @@ const App: React.FC = () => {
           showMessage(partialError, 'error');
         } else {
           showMessage(
-            `Face-matched set ready via ${providerLabels.join(' + ')} — ` +
-              'FireRed edits from your whole photo, both faces best-effort; check the likeness before sharing.',
+            `Your frame is ready via ${providerLabels.join(' + ')} — ` +
+              'edited from your whole photo, both faces best-effort exact replica; ' +
+              'check the likeness, regenerate for another shot (about 2 free frames/day).',
             'success',
           );
         }
@@ -255,12 +262,14 @@ const App: React.FC = () => {
     async (sceneKey: SceneKey, outfitKey: OutfitKey, signal: AbortSignal) => {
       const scene = sceneOptions[sceneKey];
       const outfit = outfitOptions[outfitKey];
-      const poses = pickPoses(scene, FRAME_COUNT);
+      const shotIndex = shotIndexRef.current;
+      shotIndexRef.current += 1;
+      const poses = [pickPoseAt(scene, shotIndex)];
       const seeds = frameSeeds(Math.floor(Math.random() * 1_000_000_000), FRAME_COUNT);
       const initial: GeneratedImage[] = poses.map((pose, i) => ({
         id: i + 1,
         url: null,
-        title: `${i + 1}. ${frameCaption(pose.description, i)}`,
+        title: `${shotIndex + 1}. ${frameCaption(pose.description, shotIndex)}`,
         prompt: buildFramePrompt(scene, outfit, pose.description, i, 'concept', couple),
         status: 'loading',
         statusText: 'Queued — waiting in the free queue…',
@@ -274,16 +283,14 @@ const App: React.FC = () => {
       await runSequentialQueue(
         initial,
         async (frame, index) => {
-          setProgress(
-            `Frame ${index + 1} of ${FRAME_COUNT} — free generator allows about 1 image every 45s, please wait…`,
-          );
+          setProgress('Generating one concept frame — free generator allows about 1 image every 45s, please wait…');
           try {
             const { url } = await generateConceptImage(
               frame.prompt!,
               frame.seed!,
               (secondsLeft) => {
                 const text = `Free limit: next frame in ${secondsLeft}s (about 1 image every 45s)…`;
-                setProgress(`Frame ${index + 1} of ${FRAME_COUNT} — ${text}`);
+                setProgress(text);
                 updateImage(frame.id, { statusText: text, progress: 20 });
               },
               signal,
@@ -300,7 +307,7 @@ const App: React.FC = () => {
         { shouldStop: () => signal.aborted },
       );
       if (!signal.aborted) {
-        showMessage('Concept set ready — reminder: faces are generic AI people, not matched to your photo.', 'success');
+        showMessage('Concept frame ready — reminder: faces are generic AI people, not matched to your photo.', 'success');
       }
     },
     [replaceImages, updateImage, showMessage, snapshotHistory],
@@ -317,7 +324,7 @@ const App: React.FC = () => {
     }
     if (mode === 'preview') {
       runPreviewSet(selectedScene, selectedOutfit);
-      showMessage('Instant preview ready — switch to Face-matched for real frames, free.', 'success');
+      showMessage('Instant preview ready — switch to Face-matched for a real frame, free.', 'success');
       return;
     }
     if (mode === 'face' && !photo) {
@@ -333,7 +340,7 @@ const App: React.FC = () => {
     const controller = new AbortController();
     abortRef.current = controller;
     setIsGenerating(true);
-    setProgress(mode === 'face' ? 'Matching your face on the free GPU…' : 'Starting free concept queue…');
+    setProgress(mode === 'face' ? 'Matching your faces — one quality frame…' : 'Starting free concept queue…');
     try {
       if (mode === 'face') await generateFaceSet(selectedScene, selectedOutfit, controller.signal);
       else await generateConceptSet(selectedScene, selectedOutfit, controller.signal);
@@ -383,17 +390,30 @@ const App: React.FC = () => {
       abortRef.current = controller;
       setIsGenerating(true);
       const seed = Math.floor(Math.random() * 1_000_000_000);
-      updateImage(id, { status: 'loading', url: null, error: undefined, seed, statusText: 'Queued — regenerating…', progress: 5 });
+      // Regenerate = another shot: next pose/framing in the shot plan.
+      const shotIndex = shotIndexRef.current;
+      shotIndexRef.current += 1;
+      const regenScene0 = lastSet ? sceneOptions[lastSet.sceneKey] : selectedScene ? sceneOptions[selectedScene] : null;
+      const regenOutfit0 = lastSet ? outfitOptions[lastSet.outfitKey] : selectedOutfit ? outfitOptions[selectedOutfit] : null;
+      const regenPose = regenScene0 ? pickPoseAt(regenScene0, shotIndex) : null;
+      const regenPrompt =
+        regenScene0 && regenOutfit0 && regenPose
+          ? buildFramePrompt(regenScene0, regenOutfit0, regenPose.description, shotIndex, setMode === 'face' ? 'identity' : 'concept', lastSet?.couple ?? couple)
+          : frame.prompt;
+      updateImage(id, {
+        status: 'loading', url: null, error: undefined, seed,
+        title: regenPose ? `${shotIndex + 1}. ${frameCaption(regenPose.description, shotIndex)}` : frame.title,
+        prompt: regenPrompt,
+        statusText: 'Queued — generating another frame…', progress: 5,
+      });
       try {
         if (setMode === 'face') {
-          setProgress(`Regenerating frame ${id} face-matched…`);
-          const regenScene = lastSet ? sceneOptions[lastSet.sceneKey] : selectedScene ? sceneOptions[selectedScene] : null;
-          const regenOutfit = lastSet ? outfitOptions[lastSet.outfitKey] : selectedOutfit ? outfitOptions[selectedOutfit] : null;
+          setProgress('Generating another face-matched frame…');
           const regenCouple = lastSet?.couple ?? couple;
           const { frames } = await generateFaceMatchedImages({
             photo: photo!,
-            framePrompts: [frame.prompt],
-            frameBriefs: regenScene && regenOutfit ? [buildFrameBrief(regenScene, regenOutfit, regenScene.poseFocus[(id - 1) % regenScene.poseFocus.length], id - 1, regenCouple)] : undefined,
+            framePrompts: [regenPrompt],
+            frameBriefs: regenScene0 && regenOutfit0 && regenPose ? [buildFrameBrief(regenScene0, regenOutfit0, regenPose.description, shotIndex, regenCouple)] : undefined,
             couple: regenCouple,
             seed,
             onProgress: ({ message: progressMessage, percent }) => {
@@ -405,16 +425,16 @@ const App: React.FC = () => {
           if (!frames[0]) throw new Error('This frame was not returned. Please retry.');
           updateImage(id, { url: frames[0].url, status: 'success', statusText: undefined, progress: 100 });
         } else {
-          setProgress(`Regenerating frame ${id} (concept only)…`);
+          setProgress('Generating another concept frame…');
           const { url } = await generateConceptImage(
-            frame.prompt,
+            regenPrompt,
             seed,
             (secondsLeft) => updateImage(id, { statusText: `Free limit: retry in ${secondsLeft}s…` }),
             controller.signal,
           );
           updateImage(id, { url, status: 'success', statusText: undefined, progress: 100 });
         }
-        showMessage(`Frame ${id} regenerated.`, 'success');
+        showMessage('New frame ready — earlier frames stay in the history strip below.', 'success');
       } catch (error) {
         const errorMessage = controller.signal.aborted
           ? 'Cancelled. Retry this frame when ready.'
@@ -437,7 +457,7 @@ const App: React.FC = () => {
       .filter((img) => img.status === 'success' && img.url)
       .map((img) => ({ url: img.url!, title: img.title }));
     if (frames.length === 0) {
-      showMessage('Generate a set first, then download the contact sheet.', 'error');
+      showMessage('Generate a frame first, then download the contact sheet.', 'error');
       return;
     }
     setIsBuildingSheet(true);

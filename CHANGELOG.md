@@ -3,6 +3,27 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [0.9.8] - 2026-12-31
+
+### Changed
+
+- **One quality frame at a time, Qwen-Image-Edit-2511-Fast alone.**
+  Maintainer tested v0.9.7 live: FireRed quality worst, faces not
+  matching — rejected. New direction: quality generator, exact
+  replica aim, generate ONE frame at a time. Qwen-2511-Fast (best
+  both-face quality in the engine study) charges ~60s GPU/frame
+  against the ~120s/day anonymous ZeroGPU allowance, so one frame
+  fits about twice a day per visitor; the old 4-frame set (240s)
+  could never fit (0 frames live 2026-12-29/30). Generate makes one
+  frame; "Another frame" regenerates with the next shot-plan
+  pose/framing, earlier frames kept in the history strip. Couple
+  selector + precise keep-unchanged/change-only prompt kept; photo
+  portrait-normalised 768x1152 and uploaded via Gradio /upload to
+  the linoyts Space /infer endpoint. Honest copy everywhere: about
+  2 free frames/day, exact replica best-effort, never guaranteed.
+  Concept/preview also one frame at a time. Live judged frame still
+  required before any public post.
+
 ## [0.9.7] - 2026-12-30
 
 ### Changed

@@ -130,7 +130,7 @@ export const SceneSelector: React.FC<SceneSelectorProps> = ({ selectedScene, onS
           >
             {referenceImg(selectedScene, 'detail-thumb')}
             <span className="scene-sample" aria-hidden="true">
-              Sample preview — indicative, your frames use your photo
+              Sample preview — indicative, your frame uses your photo
             </span>
           </span>
           <strong>{scene.description}.</strong> {scene.styleLock.replace(/\*\*/g, '')}
@@ -143,7 +143,7 @@ export const SceneSelector: React.FC<SceneSelectorProps> = ({ selectedScene, onS
           </div>
         </div>
       ) : (
-        <p className="hint">Pick a preset — light, mood and colour stay locked across all 4 frames.</p>
+        <p className="hint">Pick a preset — light, mood and colour stay locked for your frame.</p>
       )}
     </div>
   );

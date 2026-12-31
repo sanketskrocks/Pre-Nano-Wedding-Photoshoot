@@ -3,7 +3,7 @@ import { buildFramePrompt, frameCaption, pickPoses } from './prompt';
 
 /**
  * Instant preview: lets anyone explore the full UI — scene/outfit
- * selection, the four-frame set, preview, downloads and the contact
+ * selection, the single-frame flow, preview, downloads and the contact
  * sheet — instantly, with no generation at all.
  *
  * Preview frames are clearly labelled placeholder concept cards rendered

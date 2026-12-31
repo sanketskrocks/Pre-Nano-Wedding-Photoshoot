@@ -15,7 +15,7 @@ impact you observed. You should receive a response within a reasonable time.
 
 This app has no accounts, keys or payment. In face-matched mode the
 user's photo is uploaded from their browser to a free Hugging Face Space
-(FireRed-Image-Edit-1.0-Fast by prithivMLmods — the single face-matched
+(Qwen-Image-Edit-2511-Fast by linoyts — the single face-matched
 engine) only after explicit consent in the UI, which names that Space. In concept/preview modes the photo never leaves the browser; concept
 prompts go to Pollinations. Never commit photos of real people, secrets,
 or `.env` files to this repository.

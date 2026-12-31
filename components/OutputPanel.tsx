@@ -45,10 +45,10 @@ const EmptyCanvas: React.FC<{ mode: GenerationMode }> = ({ mode }) => (
     </h3>
     <p>
       {mode === 'preview'
-        ? 'Instant preview cards will appear here — pick a scene preset and outfit, then generate.'
+        ? 'An instant preview card will appear here — pick a scene preset and outfit, then generate.'
         : mode === 'concept'
-          ? 'Four concept frames will appear here. Faces are generic AI people, not matched to your photo.'
-          : 'Four face-matched frames will appear here — main face preserved from your photo, shot on four different lenses, free.'}
+          ? 'One concept frame will appear here. Faces are generic AI people, not matched to your photo.'
+          : 'One quality face-matched frame will appear here — both faces from your photo, free. Regenerate for another shot.'}
     </p>
     <div className="steps">
       <div className="step-card">
@@ -59,12 +59,12 @@ const EmptyCanvas: React.FC<{ mode: GenerationMode }> = ({ mode }) => (
       <div className="step-card">
         <span className="n">02</span>
         <h4>Pick scene + outfit</h4>
-        <p>24 presets from Haldi morning to Kyoto blossom, light locked per set.</p>
+        <p>24 presets from Haldi morning to Kyoto blossom, light locked per scene.</p>
       </div>
       <div className="step-card">
         <span className="n">03</span>
         <h4>Generate free</h4>
-        <p>FireRed Image Edit, one free engine. No signup, no key, no payment — ever.</p>
+        <p>Qwen Image Edit 2511, one quality frame at a time. No signup, no key, no payment — ever.</p>
       </div>
     </div>
   </div>
@@ -82,14 +82,14 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
       <div className="canvas-head">
         <div>
           <h1 className="canvas-title">
-            One photo. <em>Four cinematic frames.</em>
+            One photo. <em>One cinematic frame.</em>
           </h1>
           <p className="canvas-sub">
             {mode === 'face'
-              ? 'Face-matched pre-wedding concepts with photographer-grade prompts — real skin, real light, your face.'
+              ? 'Face-matched pre-wedding frame with photographer-grade prompts — real skin, real light, your faces. Regenerate for another shot.'
               : mode === 'concept'
-                ? 'Concept-only frames for mood and styling. Faces are generic AI people, not matched.'
-                : 'Instant preview placeholders — switch to Face-matched for real frames, free.'}
+                ? 'Concept-only frame for mood and styling. Faces are generic AI people, not matched.'
+                : 'Instant preview placeholder — switch to Face-matched for a real frame, free.'}
           </p>
         </div>
         {hasSet && (
@@ -155,10 +155,9 @@ export const OutputPanel: React.FC<OutputPanelProps> = ({
 
       <p className="canvas-foot">
         100% free — no signup, no key, no payment. Face matching by one free
-        engine, FireRed-Image-Edit-1.0-Fast on Hugging Face: it edits from your
-        whole photo and can keep both faces best-effort, about 2 free GPU
-        minutes per visitor per day; if quota refuses mid-set, finished
-        frames are kept. Concept-only frames by
+        quality engine, Qwen-Image-Edit-2511-Fast on Hugging Face: it edits
+        from your whole photo aiming for an exact replica of both faces,
+        best-effort, about 2 free frames per visitor per day. Concept-only frames by
         Pollinations: faces not matched. Preview cards are placeholders, never
         presented as generations.
       </p>
