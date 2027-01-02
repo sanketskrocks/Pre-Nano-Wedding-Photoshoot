@@ -50,10 +50,16 @@ export interface PreviewCardInput {
   outfitName: string;
   poseTitle: string;
   frameNumber: number;
+  /** Total cards in this preview set; omit/1 for the one-frame flow. */
+  frameCount?: number;
 }
 
 /** One labelled DEMO placeholder card as an SVG data URI (9:16, 540x960). */
-export function previewCardDataUri({ sceneDescription, outfitName, poseTitle, frameNumber }: PreviewCardInput): string {
+export function previewCardDataUri({ sceneDescription, outfitName, poseTitle, frameNumber, frameCount = 1 }: PreviewCardInput): string {
+  const cardLabel =
+    frameCount > 1
+      ? `Placeholder concept card ${frameNumber} of ${frameCount}`
+      : 'Placeholder concept card';
   const [from, to] = GRADIENTS[(frameNumber - 1) % GRADIENTS.length];
   const poseLines = wrapText(poseTitle, 26).slice(0, 4);
   const sceneLines = wrapText(sceneDescription, 34).slice(0, 2);
@@ -73,7 +79,7 @@ export function previewCardDataUri({ sceneDescription, outfitName, poseTitle, fr
     '<circle cx="270" cy="300" r="86" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>',
     '<circle cx="270" cy="300" r="34" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="3"/>',
     `<text x="270" y="120" font-size="30" font-weight="800" letter-spacing="8" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">PREVIEW</text>`,
-    `<text x="270" y="162" font-size="21" fill="#e3b86b" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Placeholder concept card ${frameNumber} of 4</text>`,
+    `<text x="270" y="162" font-size="21" fill="#e3b86b" text-anchor="middle" font-family="Inter, system-ui, sans-serif">${cardLabel}</text>`,
     poseText,
     sceneText,
     `<text x="270" y="800" font-size="24" fill="#ffffff" text-anchor="middle" font-family="Inter, system-ui, sans-serif">Outfit: ${escapeXml(outfitName)}</text>`,
@@ -90,7 +96,7 @@ export function previewCardDataUri({ sceneDescription, outfitName, poseTitle, fr
 export function createPreviewImages(
   scene: Scene,
   outfit: Outfit,
-  count = 4,
+  count = 1,
   random: () => number = Math.random,
 ): GeneratedImage[] {
   return pickPoses(scene, count, random).map((pose, i) => ({
@@ -100,6 +106,7 @@ export function createPreviewImages(
       outfitName: outfit.name,
       poseTitle: frameCaption(pose.description, i),
       frameNumber: i + 1,
+      frameCount: count,
     }),
     title: `${i + 1}. ${frameCaption(pose.description, i)}`,
     // Carry the real prompt so prompt transparency and the concept brief

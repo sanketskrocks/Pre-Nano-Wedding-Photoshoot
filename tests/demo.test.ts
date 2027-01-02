@@ -17,9 +17,17 @@ describe('instant preview', () => {
       expect(image.url).toMatch(/^data:image\/svg\+xml/);
       const svg = decodeURIComponent(image.url!.split(',')[1]);
       expect(svg).toContain('PREVIEW');
-      expect(svg).toContain('Placeholder concept card');
+      expect(svg).toContain(`Placeholder concept card ${i + 1} of 4`);
       expect(svg).toContain('Free face-matched generation: no key, no payment');
     }
+  });
+
+  it('labels the one-frame preview without a stale set size', () => {
+    const images = createPreviewImages(scene, outfit, 1, () => 0);
+    expect(images).toHaveLength(1);
+    const svg = decodeURIComponent(images[0].url!.split(',')[1]);
+    expect(svg).toContain('Placeholder concept card</text>');
+    expect(svg).not.toContain('of 4');
   });
 
   it('escapes XML in card text', () => {

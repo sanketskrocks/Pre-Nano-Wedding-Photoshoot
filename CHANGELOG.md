@@ -3,6 +3,14 @@
 All notable changes to this project are documented here. This project follows
 semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Instant-preview placeholder card no longer says "1 of 4" in the
+  one-frame-at-a-time flow; the set size is only shown for multi-card
+  preview sets.
+
 ## [0.9.8] - 2026-12-31
 
 ### Changed
